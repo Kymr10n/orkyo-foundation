@@ -8,6 +8,12 @@ orkyo-saas). The format follows [Keep a Changelog](https://keepachangelog.com/en
 
 ## [Unreleased]
 
+### Breaking
+- **`AccessMessages.SelfServiceWorkspaceClosed` and `EmailTemplates.GetDesignPartnerConfirmationEmail`
+  moved to orkyo-saas.** The design-partner programme has no Community analogue, and the message
+  carried a marketing URL that a foundation release should not own. `EmailTemplates.Layout` is now
+  public so a product can build its own branded template on it.
+
 ### Security
 - **Keycloak base 26.7.4 → 26.7.5.** Closes CVE-2026-91776 and CVE-2026-91777 (jackson-databind,
   published 2026-10-01) and retires five standing scan exceptions the patch release fixes at the
