@@ -127,7 +127,7 @@ public class UserManagementEndpointsTests
     public async Task InviteUser_AlreadyMember_Returns409()
     {
         var invitations = _factory.Services.GetRequiredService<Mock<IInvitationService>>();
-        invitations.Setup(i => i.InviteAsync(It.IsAny<TenantContext>(), It.IsAny<Guid>(), "member@test.com",
+        invitations.Setup(i => i.InviteAsync(It.IsAny<OrgContext>(), It.IsAny<Guid>(), "member@test.com",
                 It.IsAny<TenantRole>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new InviteUserResult.AlreadyMember());
         try
@@ -148,7 +148,7 @@ public class UserManagementEndpointsTests
     {
         var userId = Guid.NewGuid();
         var invitations = _factory.Services.GetRequiredService<Mock<IInvitationService>>();
-        invitations.Setup(i => i.InviteAsync(It.IsAny<TenantContext>(), It.IsAny<Guid>(), "existing@test.com",
+        invitations.Setup(i => i.InviteAsync(It.IsAny<OrgContext>(), It.IsAny<Guid>(), "existing@test.com",
                 It.IsAny<TenantRole>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new InviteUserResult.AddedDirectly(userId, "existing@test.com", TenantRole.Editor));
         try
@@ -225,7 +225,7 @@ public class UserManagementEndpointsTests
         var invitationId = Guid.NewGuid();
         var invitations = _factory.Services.GetRequiredService<Mock<IInvitationService>>();
         invitations.Setup(i => i.RevokeInvitationAsync(
-                It.IsAny<TenantContext>(), invitationId, It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
+                It.IsAny<OrgContext>(), invitationId, It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(true);
         try
         {
@@ -258,7 +258,7 @@ public class UserManagementEndpointsTests
         var invitationId = Guid.NewGuid();
         var invitations = _factory.Services.GetRequiredService<Mock<IInvitationService>>();
         invitations.Setup(i => i.ResendInvitationAsync(
-                It.IsAny<TenantContext>(), invitationId, It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
+                It.IsAny<OrgContext>(), invitationId, It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(true);
         try
         {
@@ -471,7 +471,7 @@ public class UserManagementEndpointsTests
         // proceeds; the guarded single statement waits for the lock and then refuses.
         var targetAdminId = await SeedSecondTenantMemberAsync(role: RoleConstants.Admin);
         var testUserId = TestConstants.UserId;
-        var org = new OrgContext { OrgId = TestTenantId, OrgSlug = TestConstants.TenantSlug, DbConnectionString = _tenantConnString };
+        var org = new OrgContext { OrgId = TestTenantId, OrgSlug = TestConstants.TenantSlug, DbConnectionString = _tenantConnString, Status = "active" };
 
         await using var conn = new NpgsqlConnection(_connString);
         await conn.OpenAsync();

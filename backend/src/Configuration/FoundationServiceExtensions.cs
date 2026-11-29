@@ -94,8 +94,6 @@ public static class FoundationServiceExtensions
         // ── Security context ──────────────────────────────────────────────────
         services.AddScoped<CurrentPrincipal>();
         services.AddScoped<ICurrentPrincipal>(sp => sp.GetRequiredService<CurrentPrincipal>());
-        services.AddScoped<CurrentTenant>();
-        services.AddScoped<ICurrentTenant>(sp => sp.GetRequiredService<CurrentTenant>());
         services.AddScoped<CurrentAuthorizationContext>();
         services.AddScoped<IAuthorizationContext>(sp => sp.GetRequiredService<CurrentAuthorizationContext>());
         // Real-client-IP resolution behind the reverse-proxy chain (config-only, stateless).
@@ -229,6 +227,7 @@ public static class FoundationServiceExtensions
         // Nullable org context for services that serve both a tenant and the site-admin scope.
         // Products that register OrgContext through AddOrgContextFromHttpContext get the same
         // accessor; TryAdd keeps a product's own accessor if it registered one first.
+        services.TryAddScoped<OrgContextHolder>();
         services.TryAddScoped<IOrgContextAccessor, HttpContextOrgContextAccessor>();
         services.AddScoped<ITenantSettingsService, TenantSettingsService>();
         services.AddScoped<ITenantUserService, TenantUserService>();

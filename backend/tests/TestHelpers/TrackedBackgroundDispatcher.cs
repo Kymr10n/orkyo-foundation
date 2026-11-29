@@ -1,5 +1,4 @@
 using System.Collections.Concurrent;
-using Api.Security;
 using Api.Services;
 
 namespace Orkyo.Foundation.Tests;
@@ -27,11 +26,11 @@ public sealed class BackgroundWorkTracker
 /// <see cref="BackgroundWorkTracker"/>: same scope, same tenant, same suppressed flow.
 /// </summary>
 public sealed class TrackedBackgroundDispatcher(
-    BackgroundDispatcher inner, CurrentTenant currentTenant, BackgroundWorkTracker tracker) : IBackgroundDispatcher
+    BackgroundDispatcher inner, IOrgContextAccessor orgContext, BackgroundWorkTracker tracker) : IBackgroundDispatcher
 {
     public void Dispatch<TService>(string what, Func<TService, CancellationToken, Task> work) where TService : notnull
     {
-        var tenant = currentTenant.GetTenantContext();
+        var tenant = orgContext.Current;
         using (ExecutionContext.SuppressFlow())
             tracker.Track(Task.Run(() => inner.RunAsync(tenant, what, work)));
     }

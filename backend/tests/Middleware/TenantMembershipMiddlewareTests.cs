@@ -25,18 +25,17 @@ public class TenantMembershipMiddlewareTests
         var principal = new CurrentPrincipal();
         if (authenticated)
             principal.SetContext(new PrincipalContext { UserId = Guid.NewGuid(), Email = "p@example.com", DisplayName = "P", AuthProvider = AuthProvider.Keycloak, IsSiteAdmin = false });
-        var tenant = new CurrentTenant();
+        OrgContext? tenant = null;
         var authorization = new CurrentAuthorizationContext();
         if (hasTenant)
         {
-            var tenantContext = new TenantContext { TenantId = Guid.NewGuid(), TenantSlug = "acme", TenantDbConnectionString = "Host=x", Status = "active" };
-            tenant.SetContext(tenantContext);
-            authorization.SetContext(new AuthorizationContext { TenantId = tenantContext.TenantId, TenantSlug = "acme", Role = role });
+            tenant = new OrgContext { OrgId = Guid.NewGuid(), OrgSlug = "acme", DbConnectionString = "Host=x", Status = "active" };
+            authorization.SetContext(new AuthorizationContext { TenantId = tenant.OrgId, TenantSlug = "acme", Role = role });
         }
         var services = new ServiceCollection();
         services.AddLogging();
         services.AddSingleton<ICurrentPrincipal>(principal);
-        services.AddSingleton<ICurrentTenant>(tenant);
+        services.AddSingleton(Mock.Of<IOrgContextAccessor>(a => a.Current == tenant));
         services.AddSingleton<IAuthorizationContext>(authorization);
         var context = new DefaultHttpContext { RequestServices = services.BuildServiceProvider() };
         context.Response.Body = new MemoryStream();
@@ -52,7 +51,7 @@ public class TenantMembershipMiddlewareTests
         var services = context.RequestServices;
         await middleware.InvokeAsync(context,
             services.GetRequiredService<ICurrentPrincipal>(),
-            services.GetRequiredService<ICurrentTenant>(),
+            services.GetRequiredService<IOrgContextAccessor>(),
             services.GetRequiredService<IAuthorizationContext>());
         return (reached, context.Response.StatusCode);
     }

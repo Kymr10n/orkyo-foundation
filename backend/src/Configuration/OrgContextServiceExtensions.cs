@@ -1,6 +1,5 @@
 using Api.Constants;
 using Api.Helpers;
-using Api.Security;
 using Api.Services;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
@@ -12,8 +11,7 @@ namespace Api.Configuration;
 /// One registration of the request-scoped <see cref="OrgContext"/> for every edition, in place
 /// of a hand-rolled factory per <c>Program.cs</c>. The tenant middleware (SaaS
 /// <c>TenantMiddleware</c>, Community <c>SingleTenantMiddleware</c>) puts the resolved
-/// <see cref="TenantContext"/> — and the derived <see cref="OrgContext"/> — into
-/// <c>HttpContext.Items</c>; this reads them back.
+/// <see cref="OrgContext"/> into <c>HttpContext.Items</c>; this reads it back.
 /// </summary>
 public static class OrgContextServiceExtensions
 {
@@ -26,7 +24,7 @@ public static class OrgContextServiceExtensions
     public static IServiceCollection AddOrgContextFromHttpContext(this IServiceCollection services)
     {
         services.AddHttpContextAccessor();
-        services.TryAddScoped<CurrentTenant>();
+        services.TryAddScoped<OrgContextHolder>();
         services.TryAddScoped<IOrgContextAccessor, HttpContextOrgContextAccessor>();
         services.AddScoped<OrgContext>(sp =>
             sp.GetRequiredService<IOrgContextAccessor>().Current
@@ -36,12 +34,12 @@ public static class OrgContextServiceExtensions
 }
 
 /// <summary>
-/// Reads the org context the tenant middleware stored on the request: the derived
-/// <see cref="OrgContext"/> item when present, else the <see cref="TenantContext"/> item.
-/// Outside a request — a <see cref="BackgroundDispatcher"/> scope — it reads the scope's
-/// <see cref="CurrentTenant"/>, which the dispatcher carries over from the request.
+/// Reads the <see cref="OrgContext"/> the tenant middleware stored on the request under
+/// <see cref="HttpContextItemKeys.OrgContext"/>. Outside a request — a
+/// <see cref="BackgroundDispatcher"/> scope — it reads the scope's <see cref="OrgContextHolder"/>,
+/// which the dispatcher fills from the request.
 /// </summary>
-internal sealed class HttpContextOrgContextAccessor(IHttpContextAccessor httpContextAccessor, CurrentTenant currentTenant)
+internal sealed class HttpContextOrgContextAccessor(IHttpContextAccessor httpContextAccessor, OrgContextHolder holder)
     : IOrgContextAccessor
 {
     public OrgContext? Current
@@ -49,15 +47,11 @@ internal sealed class HttpContextOrgContextAccessor(IHttpContextAccessor httpCon
         get
         {
             var context = httpContextAccessor.HttpContext;
-            if (context is null) return currentTenant.GetTenantContext()?.ToOrgContext();
+            if (context is null) return holder.Current;
 
-            if (context.Items.TryGetValue(HttpContextItemKeys.OrgContext, out var org) && org is OrgContext orgContext)
-                return orgContext;
-
-            if (context.Items.TryGetValue(HttpContextItemKeys.TenantContext, out var tenant) && tenant is TenantContext tenantContext)
-                return tenantContext.ToOrgContext();
-
-            return null;
+            return context.Items.TryGetValue(HttpContextItemKeys.OrgContext, out var org) && org is OrgContext orgContext
+                ? orgContext
+                : null;
         }
     }
 }

@@ -85,7 +85,7 @@ public static class UserManagementEndpoints
 
     private static async Task<IResult> GetAllUsers(HttpContext context, IUserManagementService userManagementService, CancellationToken ct = default)
     {
-        var org = context.GetTenantContext().ToOrgContext();
+        var org = context.GetOrgContext();
         var users = await userManagementService.GetAllUsersAsync(org, ct);
         return Results.Ok(new
         {
@@ -109,7 +109,7 @@ public static class UserManagementEndpoints
         CancellationToken ct = default) =>
             await EndpointHelpers.ExecuteAsync(request, validator, async () =>
             {
-                var tc = context.GetTenantContext();
+                var tc = context.GetOrgContext();
                 var userId = currentPrincipal.RequireUserId();
                 return await invitationService.InviteAsync(tc, userId, request.Email, request.Role, ct) switch
                 {
@@ -134,7 +134,7 @@ public static class UserManagementEndpoints
         CancellationToken ct = default) =>
             await EndpointHelpers.ExecuteAsync(request, validator, async () =>
             {
-                var org = context.GetTenantContext().ToOrgContext();
+                var org = context.GetOrgContext();
                 var currentUserId = currentPrincipal.RequireUserId();
                 if (userId == currentUserId) throw new ArgumentException("You cannot change your own role");
                 await userManagementService.UpdateUserRoleAsync(org, userId, request.Role, currentUserId, ct);
@@ -146,7 +146,7 @@ public static class UserManagementEndpoints
         ICurrentPrincipal currentPrincipal, Guid userId,
         CancellationToken ct = default)
     {
-        var org = context.GetTenantContext().ToOrgContext();
+        var org = context.GetOrgContext();
         var currentUserId = currentPrincipal.RequireUserId();
         if (userId == currentUserId) throw new ArgumentException("You cannot delete your own account");
         await userManagementService.DeleteUserAsync(org, userId, currentUserId, ct);
@@ -155,7 +155,7 @@ public static class UserManagementEndpoints
 
     private static async Task<IResult> GetPendingInvitations(HttpContext context, IInvitationService invitationService, CancellationToken ct = default)
     {
-        var tc = context.GetTenantContext();
+        var tc = context.GetOrgContext();
         var invitations = await invitationService.GetPendingInvitationsAsync(tc, ct) ?? [];
         return Results.Ok(new
         {
@@ -175,7 +175,7 @@ public static class UserManagementEndpoints
         ICurrentPrincipal currentPrincipal, Guid invitationId,
         CancellationToken ct = default)
     {
-        var tc = context.GetTenantContext();
+        var tc = context.GetOrgContext();
         var userId = currentPrincipal.RequireUserId();
         var success = await invitationService.RevokeInvitationAsync(tc, invitationId, userId, ct);
         if (!success) throw new NotFoundException("Invitation not found or already accepted");
@@ -187,7 +187,7 @@ public static class UserManagementEndpoints
         ICurrentPrincipal currentPrincipal, Guid invitationId,
         CancellationToken ct = default)
     {
-        var tc = context.GetTenantContext();
+        var tc = context.GetOrgContext();
         var userId = currentPrincipal.RequireUserId();
         var success = await invitationService.ResendInvitationAsync(tc, invitationId, userId, ct);
         if (!success) throw new NotFoundException("Invitation not found or already accepted");

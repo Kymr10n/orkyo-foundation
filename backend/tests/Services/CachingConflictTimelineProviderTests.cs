@@ -35,7 +35,7 @@ public class CachingConflictTimelineProviderTests
     private readonly AnalyticsCache _cache = new();
 
     private CachingConflictTimelineProvider Wrap(IConflictTimelineProvider inner, Guid orgId) =>
-        new(inner, new OrgContext { OrgId = orgId, OrgSlug = "test", DbConnectionString = "unused" }, _cache);
+        new(inner, new OrgContext { OrgId = orgId, OrgSlug = "test", DbConnectionString = "unused", Status = "active" }, _cache);
 
     [Fact]
     public async Task ComputesOnceForRepeatedAsks()

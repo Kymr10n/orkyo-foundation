@@ -45,6 +45,16 @@ orkyo-saas). The format follows [Keep a Changelog](https://keepachangelog.com/en
   `constants/auth`), and the query keys `qk.admin.tenants*`, `users*`, `tenantMembers*`,
   `tenantQuotas`. Multi-tenant provisioning has no Community analogue; orkyo-saas owns these
   now. Break-glass, settings, diagnostics and `qk.admin.audit/diagnostics/settings/…` stay.
+- **`OrgContext` is the only request-scoped tenant type.** `TenantContext`, `ICurrentTenant` /
+  `CurrentTenant`, `TenantContextExtensions.ToOrgContext`, `OrgContextExtensions.FromTenant`,
+  `HttpContextItemKeys.TenantContext` and `TenantContextAccessExtensions.GetTenantContext` are
+  removed. `OrgContext` is no longer sealed and carries `Status`. `ITenantResolver.ResolveTenantAsync`
+  returns `OrgContext?`; `IDbConnectionFactory.CreateTenantConnection`, `IInvitationService`,
+  `IReportingQueryService`, `ExportService` and `FeedbackRepository` take `OrgContext`; services that
+  run with or without a tenant (`AdminAuditService`, `TenantMembershipMiddleware`, the MCP and
+  reporting token filters) read `IOrgContextAccessor.Current`. A product's tenant middleware writes
+  one item, `HttpContextItemKeys.OrgContext`, and registers no `TenantContext`. Out-of-request scopes
+  (`BackgroundDispatcher`) carry the tenant on the new `OrgContextHolder`.
 - **`IInvitationService.InviteUserAsync` is removed.** It was the pre-2026-09 shape kept for one
   SaaS test; call `InviteAsync` and match on `InviteUserResult`.
 - **`AccessMessages.SelfServiceWorkspaceClosed` and `EmailTemplates.GetDesignPartnerConfirmationEmail`

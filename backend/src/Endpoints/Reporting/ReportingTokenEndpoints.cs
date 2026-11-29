@@ -41,10 +41,10 @@ public static class ReportingTokenEndpoints
 
     private static async Task<IResult> ListTokens(
         IReportingTokenService tokenService,
-        ICurrentTenant tenant,
+        OrgContext tenant,
         CancellationToken ct)
     {
-        var tokens = await tokenService.ListForTenantAsync(tenant.TenantId, ct);
+        var tokens = await tokenService.ListForTenantAsync(tenant.OrgId, ct);
         return Results.Ok(tokens);
     }
 
@@ -52,7 +52,7 @@ public static class ReportingTokenEndpoints
         CreateReportingTokenRequest request,
         IValidator<CreateReportingTokenRequest> validator,
         IReportingTokenService tokenService,
-        ICurrentTenant tenant,
+        OrgContext tenant,
         ICurrentPrincipal principal,
         IFeatureGate featureGate,
         CancellationToken ct)
@@ -67,7 +67,7 @@ public static class ReportingTokenEndpoints
         return await EndpointHelpers.ExecuteAsync(request, validator, async () =>
         {
             var created = await tokenService.CreateAsync(
-                tenant.TenantId,
+                tenant.OrgId,
                 request.Name.Trim(),
                 request.ExpiresAt,
                 principal.UserIdOrNull,
@@ -79,12 +79,12 @@ public static class ReportingTokenEndpoints
     private static async Task<IResult> RevokeToken(
         Guid id,
         IReportingTokenService tokenService,
-        ICurrentTenant tenant,
+        OrgContext tenant,
         ICurrentPrincipal principal,
         CancellationToken ct)
     {
         var revoked = await tokenService.RevokeAsync(
-            id, tenant.TenantId,
+            id, tenant.OrgId,
             principal.UserIdOrNull,
             ct);
 

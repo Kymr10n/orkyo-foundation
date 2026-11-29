@@ -20,11 +20,11 @@ public class PlatformTenantAuditWriterTests
 
     private void SetupResolver(Guid tenantId) =>
         _resolver.Setup(r => r.ResolveTenantAsync(null, Slug, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new TenantContext
+            .ReturnsAsync(new OrgContext
             {
-                TenantId = tenantId,
-                TenantSlug = Slug,
-                TenantDbConnectionString = "Host=localhost;Database=tenant_acme",
+                OrgId = tenantId,
+                OrgSlug = Slug,
+                DbConnectionString = "Host=localhost;Database=tenant_acme",
                 Status = "active",
             });
 

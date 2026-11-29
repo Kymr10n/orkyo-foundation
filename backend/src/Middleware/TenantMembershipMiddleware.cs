@@ -1,4 +1,5 @@
 using Api.Security;
+using Api.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 
@@ -23,13 +24,13 @@ public sealed class TenantMembershipMiddleware
         _logger = logger;
     }
 
-    public async Task InvokeAsync(HttpContext context, ICurrentPrincipal principal, ICurrentTenant tenant, IAuthorizationContext authorization)
+    public async Task InvokeAsync(HttpContext context, ICurrentPrincipal principal, IOrgContextAccessor tenant, IAuthorizationContext authorization)
     {
-        if (principal.IsAuthenticated && tenant.HasTenant && !authorization.IsMember
+        if (principal.IsAuthenticated && tenant.Current is { } org && !authorization.IsMember
             && RequiresMembership(context.GetEndpoint()))
         {
             _logger.LogWarning("Tenant membership check failed for user {UserId} on tenant {TenantSlug}",
-                principal.UserId, tenant.TenantSlug);
+                principal.UserId, org.OrgSlug);
             await AuthorizationExtensions.BuildMembershipDenial(context).ExecuteAsync(context);
             return;
         }

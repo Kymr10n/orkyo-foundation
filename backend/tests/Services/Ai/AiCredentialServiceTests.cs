@@ -23,7 +23,7 @@ public class AiCredentialServiceTests
 
     private AiCredentialService CreateSut() => new(
         _repository.Object, _encryption,
-        new OrgContext { OrgId = OrgId, OrgSlug = "acme", DbConnectionString = "Host=localhost" },
+        new OrgContext { OrgId = OrgId, OrgSlug = "acme", DbConnectionString = "Host=localhost", Status = "active" },
         _tenantUsers.Object, NullLogger<AiCredentialService>.Instance);
 
     [Fact]

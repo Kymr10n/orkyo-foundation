@@ -46,37 +46,6 @@ public class SkipTenantResolutionAttributeTests
 
 public class TenantContextAccessExtensionsTests
 {
-    // ── GetTenantContext ───────────────────────────────────────────────────
-
-    [Fact]
-    public void GetTenantContext_WhenSet_ReturnsTenantContext()
-    {
-        var ctx = new DefaultHttpContext();
-        var tenantContext = new TenantContext
-        {
-            TenantId = Guid.NewGuid(),
-            TenantSlug = "acme",
-            TenantDbConnectionString = "Host=localhost;Database=acme",
-            Status = "active"
-        };
-        ctx.Items["TenantContext"] = tenantContext;
-
-        var result = ctx.GetTenantContext();
-
-        result.Should().BeSameAs(tenantContext);
-    }
-
-    [Fact]
-    public void GetTenantContext_WhenNotSet_ThrowsInvalidOperation()
-    {
-        var ctx = new DefaultHttpContext();
-
-        var act = () => ctx.GetTenantContext();
-
-        act.Should().Throw<InvalidOperationException>()
-           .WithMessage("Tenant context not available");
-    }
-
     // ── GetOrgContext ──────────────────────────────────────────────────────
 
     [Fact]
@@ -87,7 +56,8 @@ public class TenantContextAccessExtensionsTests
         {
             OrgId = Guid.NewGuid(),
             OrgSlug = "acme",
-            DbConnectionString = "Host=localhost;Database=acme_org"
+            DbConnectionString = "Host=localhost;Database=acme_org",
+            Status = "active",
         };
         ctx.Items["OrgContext"] = orgContext;
 

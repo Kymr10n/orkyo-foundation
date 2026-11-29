@@ -12,7 +12,7 @@ namespace Api.Services;
 /// Shared, stateless preset-application logic that works against a raw
 /// <see cref="NpgsqlConnection"/> + <see cref="NpgsqlTransaction"/>.
 /// Used by both <see cref="PresetService"/> (HTTP-scoped) and
-/// <see cref="StarterTemplateService"/> (provisioning-time, no TenantContext).
+/// <see cref="StarterTemplateService"/> (provisioning-time, no OrgContext).
 ///
 /// Every public method here is static so there is no hidden state —
 /// callers own the connection lifetime.

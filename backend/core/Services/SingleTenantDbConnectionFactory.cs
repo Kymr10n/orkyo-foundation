@@ -42,7 +42,7 @@ public sealed class SingleTenantDbConnectionFactory : IDbConnectionFactory
     }
 
     public NpgsqlConnection CreateControlPlaneConnection() => new(_connectionString);
-    public NpgsqlConnection CreateTenantConnection(TenantContext tenant) => new(_connectionString);
+    public NpgsqlConnection CreateTenantConnection(OrgContext tenant) => new(_connectionString);
     public NpgsqlConnection CreateOrgConnection(OrgContext org) => new(_connectionString);
     public NpgsqlConnection CreateConnectionForDatabase(string dbIdentifier) => new(_connectionString);
 }

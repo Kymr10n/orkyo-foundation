@@ -58,11 +58,11 @@ public sealed class InvitationResendServiceTests
         return (service, email, tenantUsers);
     }
 
-    private static TenantContext Tenant(Guid? tenantId = null) => new()
+    private static OrgContext Tenant(Guid? tenantId = null) => new()
     {
-        TenantId = tenantId ?? TestTenantId,
-        TenantSlug = "test",
-        TenantDbConnectionString = "Host=localhost;Database=unused",
+        OrgId = tenantId ?? TestTenantId,
+        OrgSlug = "test",
+        DbConnectionString = "Host=localhost;Database=unused",
         Status = "active",
     };
 
@@ -237,7 +237,7 @@ public sealed class InvitationResendServiceTests
     private sealed class BarrierConnectionFactory(IDbConnectionFactory inner, Barrier barrier) : IDbConnectionFactory
     {
         public NpgsqlConnection CreateControlPlaneConnection() => inner.CreateControlPlaneConnection();
-        public NpgsqlConnection CreateTenantConnection(TenantContext tenant) => inner.CreateTenantConnection(tenant);
+        public NpgsqlConnection CreateTenantConnection(OrgContext tenant) => inner.CreateTenantConnection(tenant);
         public NpgsqlConnection CreateOrgConnection(OrgContext org) => inner.CreateOrgConnection(org);
 
         public NpgsqlConnection CreateConnectionForDatabase(string dbIdentifier)

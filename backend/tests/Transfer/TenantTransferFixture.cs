@@ -90,6 +90,7 @@ public sealed class TenantTransferFixture : IAsyncLifetime
             OrgId = source ? SourceTenantId : TargetTenantId,
             OrgSlug = source ? SourceSlug : TargetSlug,
             DbConnectionString = source ? SourceConnectionString : TargetConnectionString,
+            Status = "active",
         };
         var connections = new TestDbConnectionFactory(_server.AdminConnectionString, _server.AdminConnectionString);
         return new TenantTransferService(

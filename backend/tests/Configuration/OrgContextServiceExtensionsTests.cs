@@ -17,11 +17,11 @@ namespace Orkyo.Foundation.Tests.Configuration;
 /// </summary>
 public sealed class OrgContextServiceExtensionsTests
 {
-    private static readonly TenantContext Tenant = new()
+    private static readonly OrgContext Tenant = new()
     {
-        TenantId = Guid.Parse("00000000-0000-0000-0000-00000000aaaa"),
-        TenantSlug = "acme",
-        TenantDbConnectionString = "Host=localhost;Database=acme",
+        OrgId = Guid.Parse("00000000-0000-0000-0000-00000000aaaa"),
+        OrgSlug = "acme",
+        DbConnectionString = "Host=localhost;Database=acme",
         Status = "active",
     };
 
@@ -37,30 +37,14 @@ public sealed class OrgContextServiceExtensionsTests
     }
 
     [Fact]
-    public void ResolvesTheOrgContext_FromTheTenantContextItem()
+    public void ResolvesTheOrgContext_FromTheOrgContextItem()
     {
         var (services, http) = Build();
-        http.Items[HttpContextItemKeys.TenantContext] = Tenant;
-
-        using var scope = services.CreateScope();
-        var org = scope.ServiceProvider.GetRequiredService<OrgContext>();
-
-        org.OrgId.Should().Be(Tenant.TenantId);
-        org.OrgSlug.Should().Be("acme");
-        org.DbConnectionString.Should().Be(Tenant.TenantDbConnectionString);
-    }
-
-    [Fact]
-    public void PrefersTheDerivedOrgContextItem_WhenTheMiddlewareStoredOne()
-    {
-        var (services, http) = Build();
-        var stored = new OrgContext { OrgId = Guid.NewGuid(), OrgSlug = "stored", DbConnectionString = "Host=x" };
-        http.Items[HttpContextItemKeys.TenantContext] = Tenant;
-        http.Items[HttpContextItemKeys.OrgContext] = stored;
+        http.Items[HttpContextItemKeys.OrgContext] = Tenant;
 
         using var scope = services.CreateScope();
 
-        scope.ServiceProvider.GetRequiredService<OrgContext>().Should().BeSameAs(stored);
+        scope.ServiceProvider.GetRequiredService<OrgContext>().Should().BeSameAs(Tenant);
     }
 
     [Fact]
@@ -123,15 +107,13 @@ public sealed class OrgContextServiceExtensionsTests
     public void OutsideAnHttpRequest_TheAccessorReadsTheScopesTenant()
     {
         // A BackgroundDispatcher scope has no HttpContext; it carries the request's tenant over
-        // on CurrentTenant, so a tenant-branded mail sent from it keeps the branding.
+        // on OrgContextHolder, so a tenant-branded mail sent from it keeps the branding.
         var (services, _) = Build(withHttpContext: false);
 
         using var scope = services.CreateScope();
-        scope.ServiceProvider.GetRequiredService<Api.Security.CurrentTenant>().SetContext(Tenant);
+        scope.ServiceProvider.GetRequiredService<OrgContextHolder>().Set(Tenant);
 
-        var org = scope.ServiceProvider.GetRequiredService<IOrgContextAccessor>().Current;
-        org.Should().NotBeNull();
-        org!.OrgId.Should().Be(Tenant.TenantId);
+        scope.ServiceProvider.GetRequiredService<IOrgContextAccessor>().Current.Should().BeSameAs(Tenant);
     }
 
     [Fact]

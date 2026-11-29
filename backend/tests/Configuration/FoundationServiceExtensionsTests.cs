@@ -82,7 +82,6 @@ public class FoundationServiceExtensionsTests
 
     [Theory]
     [InlineData(typeof(CurrentPrincipal), typeof(CurrentPrincipal))]
-    [InlineData(typeof(CurrentTenant), typeof(CurrentTenant))]
     [InlineData(typeof(IResourceRepository), typeof(ResourceRepository))]
     [InlineData(typeof(ISiteRepository), typeof(SiteRepository))]
     [InlineData(typeof(IRequestRepository), typeof(RequestRepository))]
