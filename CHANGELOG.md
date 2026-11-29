@@ -15,6 +15,15 @@ orkyo-saas). The format follows [Keep a Changelog](https://keepachangelog.com/en
   role comes from `RoleConstants.ToDbValue`, never from the enum member name; reads go through
   `RoleConstants.ParseRoleString`. `UserHelper.ParseUserRole` is removed. The request validators
   reject `TenantRole.None`. The wire contract (`"admin"`, `"editor"`, `"viewer"`) is unchanged.
+- **Every last-active-admin refusal is `409 Conflict`.** Demoting or removing the last active
+  admin (`PATCH /api/users/{id}/role`, `DELETE /api/users/{id}`) and the last admin leaving a tenant
+  all answer 409 with the same message; before, the first two answered 400 and the leave path
+  answered 400 or 409 depending on a race. `IUserManagementService.UpdateUserRoleAsync` and
+  `DeleteUserAsync` return `Task` and throw `ConflictException` / `NotFoundException`.
+  `Orkyo.Shared.Result` (their only use) is removed. `LastActiveAdminPolicy` is removed — the rule
+  lives in `ActiveAdminGuard`, inside the locked write. `TenantLeaveMembershipPolicy.Evaluate`
+  lost its `activeAdminCount` parameter and the `LastAdminCannotLeave` decision;
+  `TenantLeaveLookup` lost `ActiveAdminCount`.
 - **`IInvitationService.InviteUserAsync` is removed.** It was the pre-2026-09 shape kept for one
   SaaS test; call `InviteAsync` and match on `InviteUserResult`.
 - **`AccessMessages.SelfServiceWorkspaceClosed` and `EmailTemplates.GetDesignPartnerConfirmationEmail`

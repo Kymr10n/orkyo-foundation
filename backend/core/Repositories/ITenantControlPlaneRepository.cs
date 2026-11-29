@@ -28,11 +28,11 @@ public sealed record TenantMembershipRow(
     DateTime JoinedAt);
 
 /// <summary>
-/// Inputs of <c>TenantLeaveMembershipPolicy</c>, loaded in one round trip:
-/// the tenant's owner, its active-admin count, and the leaving user's active role
-/// (null when the user has no active membership).
+/// Inputs of <c>TenantLeaveMembershipPolicy</c>, loaded in one round trip: the tenant's owner
+/// and the leaving user's active role (null when the user has no active membership). The
+/// last-active-admin check is not an input: <c>DeleteMembershipAsync</c> enforces it.
 /// </summary>
-public sealed record TenantLeaveLookup(Guid? OwnerUserId, long ActiveAdminCount, string? Role);
+public sealed record TenantLeaveLookup(Guid? OwnerUserId, string? Role);
 
 /// <summary>
 /// Data access for the control-plane <c>tenants</c> / <c>tenant_memberships</c> tables.

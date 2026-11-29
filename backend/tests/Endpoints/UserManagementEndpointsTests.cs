@@ -5,6 +5,7 @@ using System.Text.Json.Serialization;
 using Api.Configuration;
 using Api.Constants;
 using Api.Endpoints;
+using Api.Helpers;
 using Api.Models;
 using Api.Security;
 using Api.Services;
@@ -294,12 +295,13 @@ public class UserManagementEndpointsTests
     }
 
     [Fact]
-    public async Task DeleteUser_WhenTargetIsLastAdmin_Returns400()
+    public async Task DeleteUser_WhenTargetIsLastAdmin_Returns409()
     {
         // Regression: the service correctly raises the last-admin constraint but the endpoint
-        // was propagating it as an unhandled InvalidOperationException (500). Must return 400.
+        // was propagating it as an unhandled InvalidOperationException (500). It is a 409, the
+        // one contract every last-admin refusal shares.
         // Setup: seed a second admin, purge all OTHER admin memberships in the tenant so the
-        // seeded second admin is the sole active admin, then try to delete them → 400.
+        // seeded second admin is the sole active admin, then try to delete them → 409.
         var targetAdminId = await SeedSecondTenantMemberAsync(role: RoleConstants.Admin);
         var testUserId = TestConstants.UserId;
 
@@ -339,7 +341,7 @@ public class UserManagementEndpointsTests
             await cleanup.ExecuteNonQueryAsync();
         }
 
-        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
         var body = await response.Content.ReadAsStringAsync();
         Assert.Contains("last admin", body, StringComparison.OrdinalIgnoreCase);
     }
@@ -410,10 +412,11 @@ public class UserManagementEndpointsTests
     }
 
     [Fact]
-    public async Task UpdateUserRole_WhenTargetIsLastAdmin_Returns400()
+    public async Task UpdateUserRole_WhenTargetIsLastAdmin_Returns409()
     {
         // Regression: demoting the sole active admin surfaced as 500.
-        // Same isolated setup: make the seeded admin the ONLY admin, attempt demotion → 400.
+        // Same isolated setup: make the seeded admin the ONLY admin, attempt demotion → 409,
+        // the one contract every last-admin refusal (demote, remove, leave) shares.
         var targetAdminId = await SeedSecondTenantMemberAsync(role: RoleConstants.Admin);
         var testUserId = TestConstants.UserId;
 
@@ -452,7 +455,7 @@ public class UserManagementEndpointsTests
             await cleanup.ExecuteNonQueryAsync();
         }
 
-        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
         var body = await response.Content.ReadAsStringAsync();
         Assert.Contains("last admin", body, StringComparison.OrdinalIgnoreCase);
     }
@@ -472,7 +475,7 @@ public class UserManagementEndpointsTests
 
         await using var conn = new NpgsqlConnection(_connString);
         await conn.OpenAsync();
-        Result result;
+        Exception? refusal;
         string? targetRole;
         try
         {
@@ -488,7 +491,7 @@ public class UserManagementEndpointsTests
                     : service.UpdateUserRoleAsync(org, targetAdminId, TenantRole.Editor, testUserId);
                 await demoteOthers.WaitUntilBlockedAsync(call);
                 await demoteOthers.CommitAsync();
-                result = await call;
+                refusal = await Record.ExceptionAsync(() => call);
             }
 
             await using var read = new NpgsqlCommand(
@@ -512,8 +515,8 @@ public class UserManagementEndpointsTests
             await cleanup.ExecuteNonQueryAsync();
         }
 
-        Assert.False(result.Success);
-        Assert.Contains("last admin", result.Error, StringComparison.OrdinalIgnoreCase);
+        var conflict = Assert.IsType<ConflictException>(refusal);
+        Assert.Contains("last admin", conflict.Message, StringComparison.OrdinalIgnoreCase);
         Assert.Equal(RoleConstants.Admin, targetRole);
     }
 

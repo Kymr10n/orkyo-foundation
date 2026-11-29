@@ -137,9 +137,7 @@ public static class UserManagementEndpoints
                 var org = context.GetTenantContext().ToOrgContext();
                 var currentUserId = currentPrincipal.RequireUserId();
                 if (userId == currentUserId) throw new ArgumentException("You cannot change your own role");
-                var result = await userManagementService.UpdateUserRoleAsync(org, userId, request.Role, currentUserId, ct);
-                if (result.Error != null) return ErrorResponses.BadRequest(result.Error);
-                if (!result.Success) throw new NotFoundException("User not found");
+                await userManagementService.UpdateUserRoleAsync(org, userId, request.Role, currentUserId, ct);
                 return Results.Ok(new { message = "User role updated successfully" });
             }, logger, "UpdateUserRole");
 
@@ -151,9 +149,7 @@ public static class UserManagementEndpoints
         var org = context.GetTenantContext().ToOrgContext();
         var currentUserId = currentPrincipal.RequireUserId();
         if (userId == currentUserId) throw new ArgumentException("You cannot delete your own account");
-        var result = await userManagementService.DeleteUserAsync(org, userId, currentUserId, ct);
-        if (result.Error != null) return ErrorResponses.BadRequest(result.Error);
-        if (!result.Success) throw new NotFoundException("User not found");
+        await userManagementService.DeleteUserAsync(org, userId, currentUserId, ct);
         return Results.Ok(new { message = "User deleted successfully" });
     }
 
