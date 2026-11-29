@@ -11,10 +11,10 @@ namespace Api.Services;
 public sealed class AdminAuditService : IAdminAuditService
 {
     private readonly IDbConnectionFactory _connectionFactory;
-    private readonly ICurrentTenant _currentTenant;
+    private readonly IOrgContextAccessor _currentTenant;
     private readonly ILogger<AdminAuditService> _logger;
 
-    public AdminAuditService(IDbConnectionFactory connectionFactory, ICurrentTenant currentTenant, ILogger<AdminAuditService> logger)
+    public AdminAuditService(IDbConnectionFactory connectionFactory, IOrgContextAccessor currentTenant, ILogger<AdminAuditService> logger)
     {
         _connectionFactory = connectionFactory;
         _currentTenant = currentTenant;
@@ -31,7 +31,7 @@ public sealed class AdminAuditService : IAdminAuditService
         // Capture the tenant synchronously (before the first await) so fire-and-forget callers
         // still stamp the right tenant even after the request scope unwinds. Events with no
         // resolved tenant (platform/site-admin, SkipTenantResolution) stay NULL.
-        Guid? tenantId = _currentTenant.HasTenant ? _currentTenant.TenantId : null;
+        Guid? tenantId = _currentTenant.Current?.OrgId;
         try
         {
             await using var conn = _connectionFactory.CreateControlPlaneConnection();

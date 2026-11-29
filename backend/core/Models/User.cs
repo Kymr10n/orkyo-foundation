@@ -1,3 +1,5 @@
+using Api.Security;
+
 namespace Api.Models;
 
 /// <summary>
@@ -12,19 +14,6 @@ public enum UserStatus
 }
 
 /// <summary>
-/// Per-tenant role of a user as exposed by API responses.
-/// Sourced from <c>tenant_memberships.role</c> joined onto the user row.
-/// String form lives in <c>RoleConstants</c>; parsing/mapping lives in
-/// <c>UserHelper</c>.
-/// </summary>
-public enum UserRole
-{
-    Admin,
-    Editor,
-    Viewer
-}
-
-/// <summary>
 /// Composite user-with-tenant-membership projection used by user listing /
 /// detail endpoints. Identity fields come from <c>users</c>; <see cref="Role"/>
 /// and <see cref="IsTenantAdmin"/> come from the joined <c>tenant_memberships</c>
@@ -36,7 +25,11 @@ public class User
     public required string Email { get; set; }
     public required string DisplayName { get; set; }
     public UserStatus Status { get; set; }
-    public UserRole Role { get; set; }
+    /// <summary>
+    /// Per-tenant role from <c>tenant_memberships.role</c>. The string form is
+    /// <c>RoleConstants</c>; <c>RoleConstants.ParseRoleString</c>/<c>ToDbValue</c> convert.
+    /// </summary>
+    public TenantRole Role { get; set; }
     public bool IsTenantAdmin { get; set; }
     public DateTime CreatedAt { get; set; }
     public DateTime UpdatedAt { get; set; }

@@ -25,11 +25,11 @@ public sealed class ReportingQueryServiceIntegrationTests
 
     public ReportingQueryServiceIntegrationTests(PostgresFixture fixture) => _fixture = fixture;
 
-    private TenantContext Tenant() => new()
+    private OrgContext Tenant() => new()
     {
-        TenantId = Guid.NewGuid(),
-        TenantSlug = "test-tenant",
-        TenantDbConnectionString = _fixture.TestTenantConnectionString,
+        OrgId = Guid.NewGuid(),
+        OrgSlug = "test-tenant",
+        DbConnectionString = _fixture.TestTenantConnectionString,
         Status = "active",
     };
 
@@ -74,6 +74,7 @@ public sealed class ReportingQueryServiceIntegrationTests
             OrgId = Guid.NewGuid(),
             OrgSlug = "test-tenant",
             DbConnectionString = _fixture.TestTenantConnectionString,
+            Status = "active",
         };
         var resources = new ResourceRepository(org, factory, TestEncryption());
         var from = new DateTime(2098, 9, 1, 0, 0, 0, DateTimeKind.Utc);
@@ -118,6 +119,7 @@ public sealed class ReportingQueryServiceIntegrationTests
             OrgId = Guid.NewGuid(),
             OrgSlug = "test-tenant",
             DbConnectionString = _fixture.TestTenantConnectionString,
+            Status = "active",
         };
         var resources = new ResourceRepository(org, factory, TestEncryption());
         var groups = new ResourceGroupRepository(org, factory);

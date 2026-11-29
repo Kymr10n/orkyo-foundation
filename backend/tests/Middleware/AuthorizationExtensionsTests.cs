@@ -129,7 +129,7 @@ public class AuthorizationExtensionsTests
         HttpMethod method,
         ICurrentPrincipal? principal = null,
         IAuthorizationContext? authContext = null,
-        ICurrentTenant? currentTenant = null)
+        IOrgContextAccessor? currentTenant = null)
     {
         var response = await InvokeGroupEndpointResponseAsync(convention, method, principal, authContext, currentTenant);
         return (int)response.StatusCode;
@@ -140,7 +140,7 @@ public class AuthorizationExtensionsTests
         HttpMethod method,
         ICurrentPrincipal? principal = null,
         IAuthorizationContext? authContext = null,
-        ICurrentTenant? currentTenant = null)
+        IOrgContextAccessor? currentTenant = null)
         => SendAsync(
             app => convention(app.MapGroup("/")).MapMethods("/test", [method.Method], () => Results.Ok()),
             method, principal, authContext, currentTenant);
@@ -150,7 +150,7 @@ public class AuthorizationExtensionsTests
         HttpMethod method,
         ICurrentPrincipal? principal,
         IAuthorizationContext? authContext,
-        ICurrentTenant? currentTenant)
+        IOrgContextAccessor? currentTenant)
     {
         var builder = WebApplication.CreateBuilder(
             new WebApplicationOptions { EnvironmentName = EnvironmentNames.Test });
@@ -163,7 +163,7 @@ public class AuthorizationExtensionsTests
         if (authContext != null)
             builder.Services.AddSingleton<IAuthorizationContext>(authContext);
         if (currentTenant != null)
-            builder.Services.AddSingleton<ICurrentTenant>(currentTenant);
+            builder.Services.AddSingleton<IOrgContextAccessor>(currentTenant);
 
         var app = builder.Build();
         map(app);
@@ -180,18 +180,14 @@ public class AuthorizationExtensionsTests
         }
     }
 
-    private static CurrentTenant TenantScope(string slug = "acme")
-    {
-        var tenant = new CurrentTenant();
-        tenant.SetContext(new TenantContext
+    private static IOrgContextAccessor TenantScope(string slug = "acme") =>
+        new FixedOrgContextAccessor(new OrgContext
         {
-            TenantId = Guid.NewGuid(),
-            TenantSlug = slug,
-            TenantDbConnectionString = "Host=localhost;Database=test",
+            OrgId = Guid.NewGuid(),
+            OrgSlug = slug,
+            DbConnectionString = "Host=localhost;Database=test",
             Status = "active",
         });
-        return tenant;
-    }
 
     // ── RequireSiteAdmin ───────────────────────────────────────────────────
     // A policy evaluated in UseAuthorization, so the host needs the authentication stack: the
@@ -497,7 +493,7 @@ public class AuthorizationExtensionsTests
         var status = await InvokeGroupEndpointAsync(
             group => group.RequireAdminArea(), HttpMethod.Get,
             principal: principal,
-            currentTenant: new CurrentTenant()); // HasTenant == false
+            currentTenant: Mock.Of<IOrgContextAccessor>()); // Current == null
 
         status.Should().Be((int)HttpStatusCode.OK);
     }

@@ -152,7 +152,7 @@ public static class EmailTemplates
     // ────────────────────────────────────────────────────────────────────────────
 
     /// <summary>Branded layout: gradient header, body paragraphs, optional CTA button, optional footer note.</summary>
-    private static (string html, string text) Layout(
+    public static (string html, string text) Layout(
         EmailBranding b, string heading, IReadOnlyList<string> paragraphs,
         (string label, string url)? cta = null, string? footerNote = null)
     {
@@ -454,21 +454,6 @@ public static class EmailTemplates
 
         var subject = isImportant ? $"[Important] {title}" : title;
         return (subject, html, text);
-    }
-
-    // ── Design partner program (saas marketing funnel) ──────────────────────────
-
-    public static (string subject, string htmlBody, string textBody) GetDesignPartnerConfirmationEmail(
-        string contactName, EmailBranding? branding = null)
-    {
-        var b = Resolve(branding);
-        var (html, text) = Layout(b,
-            "Application received",
-            [
-                $"Hi {E(contactName)},",
-                $"Thank you for applying to the {b.ProductName} Design Partner Program. We will review your application and contact you if there is a strong fit for the current design partner group.",
-            ]);
-        return ($"Your {b.ProductName} Design Partner application was received", html, text);
     }
 
     /// <summary>

@@ -84,11 +84,9 @@ interface TopBarProps {
    * navigation drawer. Omitted on tablet/desktop, where the sidebar is inline.
    */
   onOpenMobileNav?: () => void;
-  /** Edition-supplied plans-page href for the tier-gated upsells (calendar subscription, data export / import). */
-  upgradeHref?: string;
 }
 
-export function TopBar({ onOpenMobileNav, upgradeHref }: TopBarProps = {}) {
+export function TopBar({ onOpenMobileNav }: TopBarProps = {}) {
   const navigate = useNavigate();
   const { logout, membership, switchTenant, appUser, sessionData, canAccessAdminPage } = useAuth();
 
@@ -515,7 +513,6 @@ export function TopBar({ onOpenMobileNav, upgradeHref }: TopBarProps = {}) {
             context={currentContext}
             onImport={handleImport}
             siteId={selectedSiteId || undefined}
-            upgradeHref={upgradeHref}
           />
           <ImportExportDialog
             open={exportDialogOpen}
@@ -524,7 +521,6 @@ export function TopBar({ onOpenMobileNav, upgradeHref }: TopBarProps = {}) {
             context={currentContext}
             onExport={handleExport}
             siteId={selectedSiteId || undefined}
-            upgradeHref={upgradeHref}
           />
         </Suspense>
       )}
@@ -536,7 +532,6 @@ export function TopBar({ onOpenMobileNav, upgradeHref }: TopBarProps = {}) {
             onOpenChange={setCalendarFeedDialogOpen}
             label={activeCalendarFeed.capability.label}
             description={activeCalendarFeed.capability.description}
-            upgradeHref={upgradeHref}
           />
         </Suspense>
       )}

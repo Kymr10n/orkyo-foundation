@@ -185,11 +185,9 @@ public sealed class TenantControlPlaneRepository : ITenantControlPlaneRepository
     public async Task<TenantLeaveLookup> GetLeaveLookupAsync(Guid tenantId, Guid userId, CancellationToken ct = default)
     {
         await using var conn = _connectionFactory.CreateControlPlaneConnection();
-        // Owner check, active-admin count, and the user's current active role in one round trip.
+        // Owner check and the user's current active role in one round trip.
         var lookup = await conn.QuerySingleOrDefaultAsync(@"
             SELECT (SELECT owner_user_id FROM tenants WHERE id = @tenantId) AS owner_user_id,
-                   (SELECT COUNT(*) FROM tenant_memberships
-                    WHERE tenant_id = @tenantId AND role = 'admin' AND status = 'active') AS active_admin_count,
                    (SELECT role FROM tenant_memberships
                     WHERE tenant_id = @tenantId AND user_id = @userId AND status = 'active') AS user_role",
             p =>
@@ -199,10 +197,9 @@ public sealed class TenantControlPlaneRepository : ITenantControlPlaneRepository
             },
             reader => new TenantLeaveLookup(
                 reader.GetNullableGuid("owner_user_id"),
-                reader.GetInt64("active_admin_count"),
                 reader.GetNullableString("user_role")), ct);
         // Scalar subselects always yield exactly one row; keep the compiler happy.
-        return lookup ?? new TenantLeaveLookup(null, 0, null);
+        return lookup ?? new TenantLeaveLookup(null, null);
     }
 
     public async Task MarkDeletingAsync(Guid tenantId, CancellationToken ct = default)

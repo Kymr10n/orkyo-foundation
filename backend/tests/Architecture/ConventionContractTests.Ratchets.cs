@@ -185,7 +185,7 @@ public partial class ConventionContractTests
     /// <summary>
     /// Tenant isolation rests on the application choosing the right connection string (saas#296):
     /// one database role, no row-level security. <c>CreateConnectionForDatabase(identifier)</c>
-    /// is the one door past the resolved <c>TenantContext</c>; these callers resolve the
+    /// is the one door past the resolved <c>OrgContext</c>; these callers resolve the
     /// identifier from the control plane themselves. A new caller is a review event.
     /// </summary>
     private static readonly HashSet<string> KnownTenantConnectionByIdentifierFiles = new(StringComparer.Ordinal)
@@ -193,7 +193,7 @@ public partial class ConventionContractTests
         "core:Repositories/PersonalDataExportRepository.cs",   // the person's own memberships → db_identifier
         "core:Repositories/UserPurgeRepository.cs",            // the person's own memberships → db_identifier
         "core:Services/InvitationService.cs",                  // the invitation's tenant row → db_identifier
-        "core:Services/StarterTemplateService.cs",             // provisioning, before a TenantContext exists
+        "core:Services/StarterTemplateService.cs",             // provisioning, before an OrgContext exists
     };
 
     /// <summary>The factory contract, its default member, and the single-database implementation.</summary>
@@ -214,9 +214,9 @@ public partial class ConventionContractTests
             Exemplars:
             [
                 new("await using var db = _connectionFactory.CreateConnectionForDatabase(dbIdentifier);"),
-                new("await using var db = _connectionFactory.CreateTenantConnection(tenant);", false, "the resolved TenantContext route is the sanctioned one"),
+                new("await using var db = _connectionFactory.CreateTenantConnection(tenant);", false, "the resolved OrgContext route is the sanctioned one"),
             ],
-            ForbidMessage: "a tenant database is opened through the resolved TenantContext, never by an identifier "
+            ForbidMessage: "a tenant database is opened through the resolved OrgContext, never by an identifier "
                 + "a caller supplied (saas#296). A new caller of CreateConnectionForDatabase must resolve its "
                 + "identifier from the control plane and be listed in KnownTenantConnectionByIdentifierFiles."),
 

@@ -25,9 +25,7 @@ public class UpdateCriterionRequestValidator : AbstractValidator<UpdateCriterion
             RuleFor(x => x.EnumValues!)
                 .NotEmpty().WithMessage("Enum values cannot be empty when provided");
             RuleForEach(x => x.EnumValues).NotEmpty().WithMessage("Enum values cannot be empty");
-            RuleFor(x => x.EnumValues!)
-                .Must(e => e.Distinct().Count() == e.Count)
-                .WithMessage("Enum values must be unique");
+            RuleFor(x => x.EnumValues!).UniqueEnumValues();
         });
     }
 }

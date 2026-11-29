@@ -26,14 +26,14 @@ public static class FloorplanEndpoints
             CancellationToken ct) =>
         {
             // Failures are AppExceptionHandler's: a missing site is 404, a bad file 400, the rest 500.
-            var tenant = ctx.GetTenantContext();
+            var tenant = ctx.GetOrgContext();
             var file = ctx.Request.Form.Files.GetFile("file");
             if (file is null || file.Length == 0)
                 return ErrorResponses.BadRequest("No file uploaded");
 
             var userId = principal.UserIdOrNull;
             var metadata = await assetStorage.UploadSiteFloorplanAsync(
-                tenant.TenantId, siteId,
+                tenant.OrgId, siteId,
                 new UploadFloorplanRequest
                 {
                     Content = file.OpenReadStream(),
@@ -63,10 +63,10 @@ public static class FloorplanEndpoints
             ITenantUserService tenantAudit,
             CancellationToken ct) =>
         {
-            var tenant = ctx.GetTenantContext();
+            var tenant = ctx.GetOrgContext();
 
             var download = await assetStorage.GetSiteFloorplanDownloadAsync(
-                tenant.TenantId, siteId, ct);
+                tenant.OrgId, siteId, ct);
             if (download is null)
                 return ErrorResponses.NotFoundMessage("No floorplan found for this site");
 
@@ -98,10 +98,10 @@ public static class FloorplanEndpoints
             IAssetStorageService assetStorage,
             CancellationToken ct) =>
         {
-            var tenant = ctx.GetTenantContext();
+            var tenant = ctx.GetOrgContext();
 
             var metadata = await assetStorage.GetSiteFloorplanMetadataAsync(
-                tenant.TenantId, siteId, ct);
+                tenant.OrgId, siteId, ct);
             return metadata is null
                 ? Results.Content("null", "application/json")
                 : Results.Ok(metadata);
@@ -118,10 +118,10 @@ public static class FloorplanEndpoints
             CancellationToken ct,
             ILogger<EndpointLoggerCategory> logger) =>
         {
-            var tenant = ctx.GetTenantContext();
+            var tenant = ctx.GetOrgContext();
 
             var deleted = await assetStorage.DeleteSiteFloorplanAsync(
-                tenant.TenantId, siteId, ct);
+                tenant.OrgId, siteId, ct);
             if (!deleted)
                 return ErrorResponses.NotFoundMessage("No floorplan found for this site");
 

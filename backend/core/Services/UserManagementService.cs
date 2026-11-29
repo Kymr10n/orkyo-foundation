@@ -2,17 +2,27 @@ using Api.Constants;
 using Api.Helpers;
 using Api.Models;
 using Api.Repositories;
+using Api.Security;
 using Api.Services.Caching;
 using Npgsql;
-using Orkyo.Shared;
 
 namespace Api.Services;
 
 public interface IUserManagementService
 {
     Task<List<User>> GetAllUsersAsync(OrgContext org, CancellationToken ct = default);
-    Task<Result> UpdateUserRoleAsync(OrgContext org, Guid userId, UserRole role, Guid updatedBy, CancellationToken ct = default);
-    Task<Result> DeleteUserAsync(OrgContext org, Guid userId, Guid deletedBy, CancellationToken ct = default);
+    /// <summary>
+    /// Sets the member's role. Throws <see cref="NotFoundException"/> when the user is not a member
+    /// and <see cref="ConflictException"/> when the change would demote the last active admin.
+    /// </summary>
+    Task UpdateUserRoleAsync(OrgContext org, Guid userId, TenantRole role, Guid updatedBy, CancellationToken ct = default);
+
+    /// <summary>
+    /// Removes the member (the membership, not the account). Throws <see cref="NotFoundException"/>
+    /// when the user is not a member and <see cref="ConflictException"/> when the removal would
+    /// leave the tenant without an active admin.
+    /// </summary>
+    Task DeleteUserAsync(OrgContext org, Guid userId, Guid deletedBy, CancellationToken ct = default);
 
     /// <summary>Updates users.status globally. Accepts only <see cref="UserStatusConstants"/> values.</summary>
     Task SetGlobalStatusAsync(Guid userId, string status, CancellationToken ct = default);
@@ -79,37 +89,29 @@ public class UserManagementService : IUserManagementService
         return users;
     }
 
-    /// <summary>
-    /// Update a user's role within a specific tenant.
-    /// Prevents demoting the last active admin.
-    /// </summary>
-    public async Task<Result> UpdateUserRoleAsync(OrgContext org, Guid userId, UserRole role, Guid updatedBy, CancellationToken ct = default)
+    public async Task UpdateUserRoleAsync(OrgContext org, Guid userId, TenantRole role, Guid updatedBy, CancellationToken ct = default)
     {
         await using var conn = _connectionFactory.CreateControlPlaneConnection();
         await conn.OpenAsync(ct);
 
-        var outcome = await ActiveAdminGuard.SetRoleAsync(conn, org.OrgId, userId, role.ToString().ToLowerInvariant(), ct);
+        var outcome = await ActiveAdminGuard.SetRoleAsync(conn, org.OrgId, userId, RoleConstants.ToDbValue(role), ct);
 
         // A demoted member must not keep the old role for the rest of the cache TTL, in any process.
         _identityCacheEvictor?.EvictRole(userId, org.OrgId);
 
-        if (outcome == GuardedMembershipWrite.LastActiveAdmin)
+        switch (outcome)
         {
-            _logger.LogWarning("Cannot demote user {UserId}: they are the last active admin in tenant {TenantId}", userId, org.OrgId);
-            return Result.Fail(ActiveAdminGuard.DemotionRefused);
+            case GuardedMembershipWrite.LastActiveAdmin:
+                _logger.LogWarning("Cannot demote user {UserId}: they are the last active admin in tenant {TenantId}", userId, org.OrgId);
+                throw new ConflictException(ActiveAdminGuard.DemotionRefused);
+            case GuardedMembershipWrite.NoMembership:
+                throw new NotFoundException("User not found");
         }
 
-        if (outcome == GuardedMembershipWrite.Written)
-            await _tenantUserService.RecordAuditEventAsync(org, TenantAuditActions.UserRoleUpdated, updatedBy, "user", userId.ToString(), new { newRole = role.ToString() }, ct);
-
-        return new Result(outcome == GuardedMembershipWrite.Written, null);
+        await _tenantUserService.RecordAuditEventAsync(org, TenantAuditActions.UserRoleUpdated, updatedBy, "user", userId.ToString(), new { newRole = RoleConstants.ToDbValue(role) }, ct);
     }
 
-    /// <summary>
-    /// Remove a user from a tenant (deletes membership, not the user).
-    /// Prevents removing the last active admin.
-    /// </summary>
-    public async Task<Result> DeleteUserAsync(OrgContext org, Guid userId, Guid deletedBy, CancellationToken ct = default)
+    public async Task DeleteUserAsync(OrgContext org, Guid userId, Guid deletedBy, CancellationToken ct = default)
     {
         await using var conn = _connectionFactory.CreateControlPlaneConnection();
         await conn.OpenAsync(ct);
@@ -119,16 +121,16 @@ public class UserManagementService : IUserManagementService
         // A removed member must lose access now, not when the cached role expires.
         _identityCacheEvictor?.EvictRole(userId, org.OrgId);
 
-        if (outcome == GuardedMembershipWrite.LastActiveAdmin)
+        switch (outcome)
         {
-            _logger.LogWarning("Cannot remove user {UserId}: they are the last active admin in tenant {TenantId}", userId, org.OrgId);
-            return Result.Fail(ActiveAdminGuard.RemovalRefused);
+            case GuardedMembershipWrite.LastActiveAdmin:
+                _logger.LogWarning("Cannot remove user {UserId}: they are the last active admin in tenant {TenantId}", userId, org.OrgId);
+                throw new ConflictException(ActiveAdminGuard.RemovalRefused);
+            case GuardedMembershipWrite.NoMembership:
+                throw new NotFoundException("User not found");
         }
 
-        if (outcome == GuardedMembershipWrite.Written)
-            await _tenantUserService.RecordAuditEventAsync(org, TenantAuditActions.UserRemovedFromTenant, deletedBy, "user", userId.ToString(), ct: ct);
-
-        return new Result(outcome == GuardedMembershipWrite.Written, null);
+        await _tenantUserService.RecordAuditEventAsync(org, TenantAuditActions.UserRemovedFromTenant, deletedBy, "user", userId.ToString(), ct: ct);
     }
 
     public async Task SetGlobalStatusAsync(Guid userId, string status, CancellationToken ct = default)

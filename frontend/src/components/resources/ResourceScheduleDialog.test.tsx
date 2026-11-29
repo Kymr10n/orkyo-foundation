@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, type Mock } from "vitest";
-import { screen, waitFor } from "@testing-library/react";
+import { act, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { ResourceScheduleDialog } from "./ResourceScheduleDialog";
 
@@ -133,9 +133,11 @@ describe("ResourceScheduleDialog", () => {
     renderDialog();
     await waitFor(() => expect((latest().events as unknown[]).length).toBe(2));
 
-    (latest().onEventMove as (id: string, s: Date, e: Date) => void)(
+    act(() => (latest().onEventMove as (id: string, s: Date, e: Date) => void)(
+
       "a1", new Date("2026-06-03T08:00:00Z"), new Date("2026-06-03T12:00:00Z"),
-    );
+
+    ));
 
     await waitFor(() => expect(toast.error).toHaveBeenCalled());
   });
@@ -144,7 +146,7 @@ describe("ResourceScheduleDialog", () => {
     renderDialog();
     await waitFor(() => expect((latest().events as unknown[]).length).toBe(2));
 
-    (latest().onEventClick as (id: string) => void)("x1");
+    act(() => (latest().onEventClick as (id: string) => void)("x1"));
 
     await waitFor(() =>
       expect(screen.getByTestId("absence-dialog")).toHaveAttribute("data-absence-id", "x1"),
@@ -182,9 +184,11 @@ describe("ResourceScheduleDialog", () => {
     renderDialog();
     await waitFor(() => expect((latest().events as unknown[]).length).toBe(2));
 
-    (latest().onSlotSelect as (s: Date, e: Date) => void)(
+    act(() => (latest().onSlotSelect as (s: Date, e: Date) => void)(
+
       new Date("2026-06-04T09:00:00Z"), new Date("2026-06-04T11:00:00Z"),
-    );
+
+    ));
 
     expect(await screen.findByRole("button", { name: /Assign a request/ })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Block time/ })).toBeInTheDocument();
@@ -193,9 +197,9 @@ describe("ResourceScheduleDialog", () => {
   it("opens the assignment picker for the selected slot", async () => {
     renderDialog();
     await waitFor(() => expect((latest().events as unknown[]).length).toBe(2));
-    (latest().onSlotSelect as (s: Date, e: Date) => void)(
+    act(() => (latest().onSlotSelect as (s: Date, e: Date) => void)(
       new Date("2026-06-04T09:00:00Z"), new Date("2026-06-04T11:00:00Z"),
-    );
+    ));
 
     await userEvent.click(await screen.findByRole("button", { name: /Assign a request/ }));
 
@@ -207,9 +211,9 @@ describe("ResourceScheduleDialog", () => {
   it("opens a blank absence form when the slot is blocked out", async () => {
     renderDialog();
     await waitFor(() => expect((latest().events as unknown[]).length).toBe(2));
-    (latest().onSlotSelect as (s: Date, e: Date) => void)(
+    act(() => (latest().onSlotSelect as (s: Date, e: Date) => void)(
       new Date("2026-06-04T09:00:00Z"), new Date("2026-06-04T11:00:00Z"),
-    );
+    ));
 
     await userEvent.click(await screen.findByRole("button", { name: /Block time/ }));
 
@@ -222,7 +226,7 @@ describe("ResourceScheduleDialog", () => {
     renderDialog();
     await waitFor(() => expect((latest().events as unknown[]).length).toBe(2));
 
-    (latest().onEventClick as (id: string) => void)("a1");
+    act(() => (latest().onEventClick as (id: string) => void)("a1"));
 
     await waitFor(() => expect(screen.getByTestId("calendar")).toBeInTheDocument());
     expect(screen.queryByTestId("absence-dialog")).not.toBeInTheDocument();
@@ -231,9 +235,9 @@ describe("ResourceScheduleDialog", () => {
   it("drops the slot when the chooser is dismissed", async () => {
     renderDialog();
     await waitFor(() => expect((latest().events as unknown[]).length).toBe(2));
-    (latest().onSlotSelect as (s: Date, e: Date) => void)(
+    act(() => (latest().onSlotSelect as (s: Date, e: Date) => void)(
       new Date("2026-06-04T09:00:00Z"), new Date("2026-06-04T11:00:00Z"),
-    );
+    ));
     await screen.findByRole("button", { name: /Block time/ });
 
     await userEvent.keyboard("{Escape}");

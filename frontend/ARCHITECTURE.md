@@ -94,7 +94,7 @@ foundation behaviour.
 | `renderTenantSelectPage` | `ApexGateway` | the multi-tenant hub when a user belongs to several organisations |
 | `accountTabs` | `ApexGateway`, `TenantApp` | extra tabs on the account page (SaaS adds "Plans") |
 | `renderOnboardingExtraContent` | `ApexGateway` | extra content on the onboarding page |
-| `reportingApiUnavailableRedirectTo`, `aiAssistantUnavailableRedirectTo` | `TenantApp` | where an unentitled feature sends the user |
+| `upgradeHref` | `TenantApp` | the plans page every tier-gated upsell's CTA links to (omit it and the upsell has no CTA); provided once through `UpgradeHrefContext`, read by `FeatureUpsell` |
 
 SaaS (`orkyo-saas/frontend/src/App.tsx`) declares its slots once and passes the same set to every
 branch of its shell, so the wiring cannot drift between local dev, apex and tenant subdomain.

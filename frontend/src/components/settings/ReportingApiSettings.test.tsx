@@ -1,5 +1,4 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import type { ComponentProps } from 'react';
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ReportingApiSettings } from './ReportingApiSettings';
@@ -39,6 +38,7 @@ import {
 import { renderWithQuery } from '@foundation/src/test-utils';
 import { formatDateForInput } from '@foundation/src/lib/utils';
 import { mockAuth } from '@foundation/src/test-utils/auth';
+import { UpgradeHrefProvider } from '@foundation/src/contexts/UpgradeHrefContext';
 
 const activeToken: ReportingTokenSummary = {
   id: 'tok-1',
@@ -68,9 +68,9 @@ const revokedToken: ReportingTokenSummary = {
   revokedAtUtc: '2026-01-15T00:00:00Z',
 };
 
-function renderPage(props?: ComponentProps<typeof ReportingApiSettings>) {
+function renderPage() {
   // Production-identical feedback MutationCache (dialog-feedback.md).
-  return renderWithQuery(<ReportingApiSettings {...props} />, { router: true, feedback: true });
+  return renderWithQuery(<ReportingApiSettings />, { router: true, feedback: true });
 }
 
 function addLocalDays(date: Date, days: number): Date {
@@ -124,7 +124,7 @@ describe('ReportingApiSettings', () => {
 
   it('shows an upsell with a plans link (no redirect) when an upgrade href is provided', async () => {
     authState.membership = notEntitled;
-    renderWithQuery(<ReportingApiSettings upgradeHref="/account?tab=upgrade" />, {
+    renderWithQuery(<UpgradeHrefProvider href="/account?tab=upgrade"><ReportingApiSettings /></UpgradeHrefProvider>, {
       router: '/settings/integrations',
     });
 

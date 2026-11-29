@@ -11,6 +11,7 @@ import {
 import { renderWithQuery } from '@foundation/src/test-utils';
 import { toast } from 'sonner';
 import { useSiteStore } from '@foundation/src/store/site-store';
+import { UpgradeHrefProvider } from '@foundation/src/contexts/UpgradeHrefContext';
 
 vi.mock('@foundation/src/lib/api/calendar-feed-api', () => ({
   getCalendarSubscriptions: vi.fn(),
@@ -26,13 +27,14 @@ vi.mock('@foundation/src/hooks/useFeatureEnabled', () => ({
 function renderDialog(upgradeHref?: string) {
   // Router: the upsell's CTA is a react-router <Link>.
   return renderWithQuery(
-    <CalendarFeedDialog
-      open
-      onOpenChange={vi.fn()}
-      label="Utilization schedule"
-      description="Add this schedule to Outlook, Google Calendar or Apple Calendar."
-      upgradeHref={upgradeHref}
-    />,
+    <UpgradeHrefProvider href={upgradeHref}>
+      <CalendarFeedDialog
+        open
+        onOpenChange={vi.fn()}
+        label="Utilization schedule"
+        description="Add this schedule to Outlook, Google Calendar or Apple Calendar."
+      />
+    </UpgradeHrefProvider>,
     { router: true },
   );
 }

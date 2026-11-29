@@ -1,3 +1,5 @@
+using Api.Security;
+
 namespace Api.Models;
 
 public record RemoveMfaRequest
@@ -31,6 +33,6 @@ public record ChangePasswordRequest
     public string? CurrentCode { get; init; }
 }
 
-public record InviteUserRequest(string Email, UserRole Role);
+public record InviteUserRequest(string Email, TenantRole Role);
 public record AcceptInvitationRequest(string Token, string DisplayName, string Password);
-public record UpdateUserRoleRequest(UserRole Role);
+public record UpdateUserRoleRequest(TenantRole Role);

@@ -40,17 +40,17 @@ public static class ApiAccessTokenEndpoints
 
     private static async Task<IResult> ListTokens(
         IApiAccessTokenService tokenService,
-        ICurrentTenant tenant,
+        OrgContext tenant,
         CancellationToken ct)
     {
-        return Results.Ok(await tokenService.ListForTenantAsync(tenant.TenantId, ct));
+        return Results.Ok(await tokenService.ListForTenantAsync(tenant.OrgId, ct));
     }
 
     private static async Task<IResult> CreateToken(
         CreateApiAccessTokenRequest request,
         IValidator<CreateApiAccessTokenRequest> validator,
         IApiAccessTokenService tokenService,
-        ICurrentTenant tenant,
+        OrgContext tenant,
         ICurrentPrincipal principal,
         IFeatureGate featureGate,
         CancellationToken ct)
@@ -63,7 +63,7 @@ public static class ApiAccessTokenEndpoints
         return await EndpointHelpers.ExecuteAsync(request, validator, async () =>
         {
             var created = await tokenService.CreateAsync(
-                tenant.TenantId,
+                tenant.OrgId,
                 request.Name.Trim(),
                 request.Scopes,
                 request.ExpiresAt,
@@ -76,11 +76,11 @@ public static class ApiAccessTokenEndpoints
     private static async Task<IResult> RevokeToken(
         Guid id,
         IApiAccessTokenService tokenService,
-        ICurrentTenant tenant,
+        OrgContext tenant,
         ICurrentPrincipal principal,
         CancellationToken ct)
     {
-        var revoked = await tokenService.RevokeAsync(id, tenant.TenantId, principal.UserIdOrNull, ct);
+        var revoked = await tokenService.RevokeAsync(id, tenant.OrgId, principal.UserIdOrNull, ct);
         return EndpointHelpers.NoContentOrNotFound(revoked, "ApiAccessToken", id);
     }
 }
