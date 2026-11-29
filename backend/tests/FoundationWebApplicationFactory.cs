@@ -202,12 +202,6 @@ public sealed class FoundationWebApplicationFactory : IAsyncDisposable
         // The platform audit writer resolves the target tenant's DB via ITenantResolver. Tests run a
         // single tenant, so a stub that returns the ambient OrgContext for any slug is sufficient.
         builder.Services.AddScoped<ITenantResolver>(sp => new TestTenantResolver(sp.GetRequiredService<OrgContext>()));
-        builder.Services.AddScoped<Api.Security.Quotas.IQuotaEnforcer, Api.Security.Quotas.NoOpQuotaEnforcer>();
-        builder.Services.AddScoped<ITenantMembershipQuery, ControlPlaneTenantMembershipQuery>();
-        builder.Services.AddScoped<IAdminAuditService, AdminAuditService>();
-        // Break-glass is a multi-tenant concept; the single-tenant null object is what
-        // Community registers, and it is exactly the no-session behaviour these tests expect.
-        builder.Services.AddSingleton<IBreakGlassSessionStore, NullBreakGlassSessionStore>();
         builder.Services.AddScoped<UserLifecycleService>();
 
         // Editions set this in their own composition root, so the test host keeps the

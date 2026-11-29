@@ -27,9 +27,10 @@ public static class FoundationServiceExtensions
     /// core ASP.NET infrastructure. Products call this once; adding a new service
     /// or repository to foundation is immediately available in all products.
     ///
-    /// Product-specific registrations (IDbConnectionFactory, IQuotaEnforcer,
-    /// IAdminAuditService, IBreakGlassSessionStore, ITenantMembershipQuery, etc.) remain in
-    /// each product's Program.cs.
+    /// Only what a product alone can supply stays in its Program.cs — the database factories,
+    /// the tenant resolver, OrgContext and DeploymentConfig (<see cref="ProductSeams"/> fails the
+    /// host at startup when one is missing). Every other seam has an edition-neutral default
+    /// below; SaaS overrides the ones it prices.
     /// </summary>
     public static IServiceCollection AddFoundationServices(
         this IServiceCollection services, IConfiguration configuration)
@@ -83,6 +84,12 @@ public static class FoundationServiceExtensions
         // Self-service account mutations are allowed by default; SaaS overrides this to lock
         // the shared demo identity (see the demo-login flow). Community keeps the allow-all default.
         services.AddScoped<IAccountMutationGuard, AllowAllAccountMutationGuard>();
+        // The seams Community runs on as-is and SaaS replaces (tier-based quotas, Valkey-backed
+        // break-glass). TryAdd: a product registration made before this call also wins.
+        services.TryAddScoped<IQuotaEnforcer, NoOpQuotaEnforcer>();
+        services.TryAddScoped<IAdminAuditService, AdminAuditService>();
+        services.TryAddScoped<ITenantMembershipQuery, ControlPlaneTenantMembershipQuery>();
+        services.TryAddSingleton<IBreakGlassSessionStore, NullBreakGlassSessionStore>();
 
         // ── Encryption (at-rest field/blob protection) ───────────────────────
         // Singleton, stateless. Reuses DeploymentConfig's validated master key so the

@@ -55,6 +55,10 @@ orkyo-saas). The format follows [Keep a Changelog](https://keepachangelog.com/en
   reporting token filters) read `IOrgContextAccessor.Current`. A product's tenant middleware writes
   one item, `HttpContextItemKeys.OrgContext`, and registers no `TenantContext`. Out-of-request scopes
   (`BackgroundDispatcher`) carry the tenant on the new `OrgContextHolder`.
+- **`MapFoundationEndpoints()` fails at startup when a product-only seam is missing.** It checks
+  that `IDbConnectionFactory`, `IOrgDbConnectionFactory`, `OrgContext`, `DeploymentConfig` and
+  `ITenantResolver` are registered and throws naming the missing one, instead of a 500 on the first
+  request that needs it.
 - **`IInvitationService.InviteUserAsync` is removed.** It was the pre-2026-09 shape kept for one
   SaaS test; call `InviteAsync` and match on `InviteUserResult`.
 - **`AccessMessages.SelfServiceWorkspaceClosed` and `EmailTemplates.GetDesignPartnerConfirmationEmail`
@@ -69,6 +73,11 @@ orkyo-saas). The format follows [Keep a Changelog](https://keepachangelog.com/en
   (CVE-2026-84939) and Jackson (CVE-2026-68497). Only the `mssql-jdbc` false positive remains.
 
 ### Added
+- **Edition-neutral defaults for `IQuotaEnforcer`, `IAdminAuditService`, `ITenantMembershipQuery`
+  and `IBreakGlassSessionStore`.** `AddFoundationServices` registers `NoOpQuotaEnforcer`,
+  `AdminAuditService`, `ControlPlaneTenantMembershipQuery` and `NullBreakGlassSessionStore` with
+  `TryAdd`; Community runs on them as-is, SaaS overrides the ones it prices. A product no longer
+  restates them.
 - **Tenant data transfer, backend (docs/tenant-transfer-spec.md).** A tenant admin can download
   the tenant's data as one archive (`GET /api/admin/transfer/export`) and load an archive in
   place of the tenant's data (`POST /api/admin/transfer/import?confirmation=<slug>`, with
