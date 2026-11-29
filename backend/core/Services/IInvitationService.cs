@@ -1,4 +1,5 @@
 using Api.Models;
+using Api.Security;
 
 namespace Api.Services;
 
@@ -15,16 +16,7 @@ public interface IInvitationService
     /// (<see cref="InviteUserResult.AlreadyMember"/>).
     /// </summary>
     Task<InviteUserResult> InviteAsync(
-        TenantContext tenant, Guid invitedBy, string email, UserRole role, CancellationToken ct = default);
-
-    /// <summary>
-    /// <see cref="InviteAsync"/> flattened to the pre-2026-09 shape: <c>null</c> for both
-    /// "added directly" and "already a member". Kept only for orkyo-saas's
-    /// <c>InvitationServiceIntegrationTests</c> (<c>InviteUserAsync_*</c>); it goes with the next
-    /// TestSupport/major bump, once that test moves to <see cref="InviteAsync"/>.
-    /// </summary>
-    Task<(Invitation invitation, string token)?> InviteUserAsync(
-        TenantContext tenant, Guid invitedBy, string email, UserRole role, CancellationToken ct = default);
+        TenantContext tenant, Guid invitedBy, string email, TenantRole role, CancellationToken ct = default);
 
     /// <summary>
     /// Accepts an invitation, creating a Keycloak account and tenant membership.
@@ -62,7 +54,7 @@ public abstract record InviteUserResult
     public sealed record Invited(Invitation Invitation, string Token) : InviteUserResult;
 
     /// <summary>The account existed: it is now an active member with the requested role.</summary>
-    public sealed record AddedDirectly(Guid UserId, string Email, UserRole Role) : InviteUserResult;
+    public sealed record AddedDirectly(Guid UserId, string Email, TenantRole Role) : InviteUserResult;
 
     /// <summary>The account is already a member of the tenant; nothing changed.</summary>
     public sealed record AlreadyMember : InviteUserResult;

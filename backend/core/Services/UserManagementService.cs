@@ -2,6 +2,7 @@ using Api.Constants;
 using Api.Helpers;
 using Api.Models;
 using Api.Repositories;
+using Api.Security;
 using Api.Services.Caching;
 using Npgsql;
 using Orkyo.Shared;
@@ -11,7 +12,7 @@ namespace Api.Services;
 public interface IUserManagementService
 {
     Task<List<User>> GetAllUsersAsync(OrgContext org, CancellationToken ct = default);
-    Task<Result> UpdateUserRoleAsync(OrgContext org, Guid userId, UserRole role, Guid updatedBy, CancellationToken ct = default);
+    Task<Result> UpdateUserRoleAsync(OrgContext org, Guid userId, TenantRole role, Guid updatedBy, CancellationToken ct = default);
     Task<Result> DeleteUserAsync(OrgContext org, Guid userId, Guid deletedBy, CancellationToken ct = default);
 
     /// <summary>Updates users.status globally. Accepts only <see cref="UserStatusConstants"/> values.</summary>
@@ -83,12 +84,12 @@ public class UserManagementService : IUserManagementService
     /// Update a user's role within a specific tenant.
     /// Prevents demoting the last active admin.
     /// </summary>
-    public async Task<Result> UpdateUserRoleAsync(OrgContext org, Guid userId, UserRole role, Guid updatedBy, CancellationToken ct = default)
+    public async Task<Result> UpdateUserRoleAsync(OrgContext org, Guid userId, TenantRole role, Guid updatedBy, CancellationToken ct = default)
     {
         await using var conn = _connectionFactory.CreateControlPlaneConnection();
         await conn.OpenAsync(ct);
 
-        var outcome = await ActiveAdminGuard.SetRoleAsync(conn, org.OrgId, userId, role.ToString().ToLowerInvariant(), ct);
+        var outcome = await ActiveAdminGuard.SetRoleAsync(conn, org.OrgId, userId, RoleConstants.ToDbValue(role), ct);
 
         // A demoted member must not keep the old role for the rest of the cache TTL, in any process.
         _identityCacheEvictor?.EvictRole(userId, org.OrgId);

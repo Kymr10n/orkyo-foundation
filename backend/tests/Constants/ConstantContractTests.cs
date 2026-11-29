@@ -67,6 +67,24 @@ public partial class ConstantContractTests
     public void ParseRoleString_ShouldReturnNone_ForUnknownOrNullInput(string? input) =>
         RoleConstants.ParseRoleString(input).Should().Be(TenantRole.None);
 
+    // --- RoleConstants.ToDbValue ---
+
+    [Theory]
+    [InlineData(TenantRole.Admin)]
+    [InlineData(TenantRole.Editor)]
+    [InlineData(TenantRole.Viewer)]
+    public void ToDbValue_RoundTripsThroughParseRoleString(TenantRole role) =>
+        RoleConstants.ParseRoleString(RoleConstants.ToDbValue(role)).Should().Be(role);
+
+    [Theory]
+    [InlineData(TenantRole.None)]
+    [InlineData((TenantRole)99)]
+    public void ToDbValue_RefusesNonMemberRoles(TenantRole role)
+    {
+        var act = () => RoleConstants.ToDbValue(role);
+        act.Should().Throw<ArgumentOutOfRangeException>();
+    }
+
     // --- RoleConstants.IsValidRole ---
 
     [Theory]

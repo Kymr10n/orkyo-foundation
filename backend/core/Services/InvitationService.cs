@@ -48,14 +48,8 @@ public sealed class InvitationService : IInvitationService
         _background = background ?? new InlineMailDispatcher(emailService);
     }
 
-    public async Task<(Models.Invitation invitation, string token)?> InviteUserAsync(
-        TenantContext tenant, Guid invitedBy, string email, Models.UserRole role, CancellationToken ct = default) =>
-        await InviteAsync(tenant, invitedBy, email, role, ct) is InviteUserResult.Invited invited
-            ? (invited.Invitation, invited.Token)
-            : null;
-
     public async Task<InviteUserResult> InviteAsync(
-        TenantContext tenant, Guid invitedBy, string email, Models.UserRole role, CancellationToken ct = default)
+        TenantContext tenant, Guid invitedBy, string email, TenantRole role, CancellationToken ct = default)
     {
         email = UserProvisioningService.Normalize(email);
 
@@ -90,7 +84,7 @@ public sealed class InvitationService : IInvitationService
                 ON CONFLICT (user_id, tenant_id) DO NOTHING", conn, tx);
             membershipCmd.Parameters.AddWithValue("userId", existingUserId.Value);
             membershipCmd.Parameters.AddWithValue("tenantId", tenant.TenantId);
-            membershipCmd.Parameters.AddWithValue("role", role.ToString().ToLowerInvariant());
+            membershipCmd.Parameters.AddWithValue("role", RoleConstants.ToDbValue(role));
             if (await membershipCmd.ExecuteNonQueryAsync(ct) == 0)
             {
                 _logger.LogInformation("Did not invite user {UserId}: already a member of tenant {TenantId}", existingUserId.Value, tenant.TenantId);
@@ -114,7 +108,7 @@ public sealed class InvitationService : IInvitationService
             VALUES (@email, @role, @invitedBy, @tenantId, @tokenHash, @expiresAt, NOW(), NOW())
             RETURNING id, email, role, invited_by, token_hash, expires_at, accepted_at, created_at", conn);
         insertCmd.Parameters.AddWithValue("email", email);
-        insertCmd.Parameters.AddWithValue("role", role.ToString().ToLowerInvariant());
+        insertCmd.Parameters.AddWithValue("role", RoleConstants.ToDbValue(role));
         insertCmd.Parameters.AddWithValue("invitedBy", invitedBy);
         insertCmd.Parameters.AddWithValue("tenantId", tenant.TenantId);
         insertCmd.Parameters.AddWithValue("tokenHash", tokenHash);
@@ -178,7 +172,7 @@ public sealed class InvitationService : IInvitationService
 
         var invitationId = reader.GetGuid("id");
         var email = reader.GetString("email");
-        var role = UserHelper.ParseUserRole(reader.GetString("role"));
+        var role = RoleConstants.ParseRoleString(reader.GetString("role"));
         var tenantId = reader.GetGuid("tenant_id");
         var expiresAt = reader.GetDateTime("expires_at");
         var acceptedAt = reader.GetNullableDateTime("accepted_at");
@@ -234,7 +228,7 @@ public sealed class InvitationService : IInvitationService
                 conn, transaction);
             membershipCmd.Parameters.AddWithValue("userId", userId);
             membershipCmd.Parameters.AddWithValue("tenantId", tenantId);
-            membershipCmd.Parameters.AddWithValue("role", role.ToString().ToLowerInvariant());
+            membershipCmd.Parameters.AddWithValue("role", RoleConstants.ToDbValue(role));
             await membershipCmd.ExecuteNonQueryAsync(ct);
 
             await transaction.CommitAsync(ct);
@@ -348,7 +342,7 @@ public sealed class InvitationService : IInvitationService
     {
         Id = reader.GetGuid("id"),
         Email = reader.GetString("email"),
-        Role = UserHelper.ParseUserRole(reader.GetString("role")),
+        Role = RoleConstants.ParseRoleString(reader.GetString("role")),
         InvitedBy = reader.GetGuid("invited_by"),
         TokenHash = reader.GetString("token_hash"),
         ExpiresAt = reader.GetDateTime("expires_at"),

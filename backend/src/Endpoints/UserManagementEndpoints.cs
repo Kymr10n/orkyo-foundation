@@ -1,4 +1,5 @@
 using Api.Configuration;
+using Api.Constants;
 using Api.Helpers;
 using Api.Middleware;
 using Api.Models;
@@ -69,7 +70,7 @@ public static class UserManagementEndpoints
                 if (user == null) throw new ArgumentException("Invalid or expired invitation token");
                 return new
                 {
-                    user = new { id = user!.Id, email = user.Email, displayName = user.DisplayName, role = user.Role.ToString().ToLowerInvariant() },
+                    user = new { id = user!.Id, email = user.Email, displayName = user.DisplayName, role = RoleConstants.ToDbValue(user.Role) },
                     message = "Account created successfully. You can now log in."
                 };
             }))
@@ -93,7 +94,7 @@ public static class UserManagementEndpoints
                 id = u.Id,
                 email = u.Email,
                 displayName = u.DisplayName,
-                role = u.Role.ToString().ToLowerInvariant(),
+                role = RoleConstants.ToDbValue(u.Role),
                 status = u.Status.ToString().ToLowerInvariant(),
                 isTenantAdmin = u.IsTenantAdmin,
                 createdAt = u.CreatedAt,
@@ -114,12 +115,12 @@ public static class UserManagementEndpoints
                 {
                     InviteUserResult.Invited(var invitation, _) => Results.Ok(new
                     {
-                        invitation = new { id = invitation.Id, email = invitation.Email, role = invitation.Role.ToString().ToLowerInvariant(), expiresAt = invitation.ExpiresAt },
+                        invitation = new { id = invitation.Id, email = invitation.Email, role = RoleConstants.ToDbValue(invitation.Role), expiresAt = invitation.ExpiresAt },
                         message = "Invitation sent successfully"
                     }),
                     InviteUserResult.AddedDirectly added => Results.Ok(new
                     {
-                        member = new { userId = added.UserId, email = added.Email, role = added.Role.ToString().ToLowerInvariant() },
+                        member = new { userId = added.UserId, email = added.Email, role = RoleConstants.ToDbValue(added.Role) },
                         message = "User added to the organization"
                     }),
                     _ => ErrorResponses.Conflict("This user is already a member of the organization"),
@@ -166,7 +167,7 @@ public static class UserManagementEndpoints
             {
                 id = i.Id,
                 email = i.Email,
-                role = i.Role.ToString().ToLowerInvariant(),
+                role = RoleConstants.ToDbValue(i.Role),
                 expiresAt = i.ExpiresAt,
                 createdAt = i.CreatedAt
             })

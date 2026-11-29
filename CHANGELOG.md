@@ -9,6 +9,14 @@ orkyo-saas). The format follows [Keep a Changelog](https://keepachangelog.com/en
 ## [Unreleased]
 
 ### Breaking
+- **`TenantRole` is the only role enum.** `UserRole` is removed; `User.Role`, `Invitation.Role`,
+  `InviteUserRequest.Role`, `UpdateUserRoleRequest.Role`, `IInvitationService.InviteAsync` and
+  `IUserManagementService.UpdateUserRoleAsync` take `TenantRole`. The stored and wire string of a
+  role comes from `RoleConstants.ToDbValue`, never from the enum member name; reads go through
+  `RoleConstants.ParseRoleString`. `UserHelper.ParseUserRole` is removed. The request validators
+  reject `TenantRole.None`. The wire contract (`"admin"`, `"editor"`, `"viewer"`) is unchanged.
+- **`IInvitationService.InviteUserAsync` is removed.** It was the pre-2026-09 shape kept for one
+  SaaS test; call `InviteAsync` and match on `InviteUserResult`.
 - **`AccessMessages.SelfServiceWorkspaceClosed` and `EmailTemplates.GetDesignPartnerConfirmationEmail`
   moved to orkyo-saas.** The design-partner programme has no Community analogue, and the message
   carried a marketing URL that a foundation release should not own. `EmailTemplates.Layout` is now
