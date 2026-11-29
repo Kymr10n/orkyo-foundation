@@ -32,6 +32,19 @@ orkyo-saas). The format follows [Keep a Changelog](https://keepachangelog.com/en
   link once through `UpgradeHrefContext`; `FeatureUpsell` reads it with `useUpgradeHref()`, so a
   gated surface cannot lose its CTA by a missed prop. Omit the prop (Community) and upsells render
   without a CTA, as before.
+- **Frontend: the SaaS-only platform-admin API left `lib/api/admin-api.ts`.** Removed exports:
+  `getAdminTenants`, `createAdminTenant`, `updateAdminTenant`, `deleteAdminTenant`, `getAdminUsers`,
+  `getAdminUser`, `deactivateAdminUser`, `reactivateAdminUser`, `deleteAdminUser`,
+  `promoteSiteAdmin`, `revokeSiteAdmin`, `getAdminTenantMembers`, `addAdminTenantMember`,
+  `updateAdminTenantMember`, `removeAdminTenantMember`, `getAdminTenantsUsage`,
+  `getAdminTenantQuotas`, `upsertAdminQuotaOverride`, `deleteAdminQuotaOverride`,
+  `getPlatformAuditEvents`, the types `AdminTenant`, `AdminUser`, `AdminUserDetail`,
+  `AdminUserIdentity`, `AdminUserMembership`, `AdminTenantMember`, `AdminListPaging`,
+  `TenantUsageRow`, `AdminTenantQuotaDetail`, `PlatformAuditEvent`, `PlatformAuditPage`,
+  `PlatformAuditFilters`, `TenantStatus`, the `TENANT_STATUS` re-export (import it from
+  `constants/auth`), and the query keys `qk.admin.tenants*`, `users*`, `tenantMembers*`,
+  `tenantQuotas`. Multi-tenant provisioning has no Community analogue; orkyo-saas owns these
+  now. Break-glass, settings, diagnostics and `qk.admin.audit/diagnostics/settings/…` stay.
 - **`IInvitationService.InviteUserAsync` is removed.** It was the pre-2026-09 shape kept for one
   SaaS test; call `InviteAsync` and match on `InviteUserResult`.
 - **`AccessMessages.SelfServiceWorkspaceClosed` and `EmailTemplates.GetDesignPartnerConfirmationEmail`

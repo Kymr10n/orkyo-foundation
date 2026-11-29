@@ -324,19 +324,9 @@ export const qk = {
       ["insights", "bottlenecks", siteId, iso(from), iso(to), resourceType] as const,
   },
 
-  // Platform-admin surfaces (saas). Listed here because the admin-api they query
-  // lives in foundation; consumed by saas via `@kymr10n/foundation/src/lib/api/query-keys`.
-  // The bare-prefix helpers (e.g. `tenants()`) are for invalidation; the *Search /
-  // *For helpers add the scoping param the query actually uses.
+  // Site-administration surfaces every edition has. The SaaS-only provisioning keys
+  // (tenants, users, memberships, quotas) live in orkyo-saas next to the API they scope.
   admin: {
-    tenants: () => ["admin", "tenants"] as const,
-    tenantsSearch: (search: string | null) => ["admin", "tenants", search] as const,
-    tenantsUsage: () => ["admin", "tenants-usage"] as const,
-    users: () => ["admin", "users"] as const,
-    usersSearch: (search: string | null) => ["admin", "users", search] as const,
-    tenantMembers: () => ["admin", "tenant-members"] as const,
-    tenantMembersFor: (tenantId: string | null) => ["admin", "tenant-members", tenantId] as const,
-    tenantQuotas: (tenantId: string) => ["admin", "tenant-quotas", tenantId] as const,
     audit: (page: number, action: string | null) => ["admin", "audit", page, action] as const,
     /** The platform diagnostics panel. */
     diagnostics: () => ["admin", "diagnostics"] as const,
