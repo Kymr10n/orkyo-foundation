@@ -1,4 +1,5 @@
 using Api.Configuration;
+using MailKit;
 using MailKit.Net.Smtp;
 using MailKit.Security;
 using MimeKit;
@@ -63,7 +64,8 @@ public sealed class SmtpEmailTransport : IEmailTransport
             _logger.LogDebug("SMTP authentication successful");
         }
 
-        await client.SendAsync(message, ct);
+        // MailKit 5: SendAsync takes an ISendRequest; SendRequest wraps the message unchanged.
+        await client.SendAsync(new SendRequest(message), ct);
         await client.DisconnectAsync(true, ct);
     }
 }
