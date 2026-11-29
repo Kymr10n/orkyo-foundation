@@ -27,8 +27,6 @@ interface CalendarFeedDialogProps {
   /** The registering page's name for what the feed contains, e.g. "Utilization schedule". */
   label: string;
   description: string;
-  /** Where the upsell's CTA points when the tenant's plan lacks the feature. Omit to hide the CTA. */
-  upgradeHref?: string;
 }
 
 /**
@@ -39,7 +37,7 @@ interface CalendarFeedDialogProps {
  * Scoped to the selected site, because that is what the feed actually serves:
  * the site's scheduled requests, not the subscriber's personal appointments.
  */
-export function CalendarFeedDialog({ open, onOpenChange, label, description, upgradeHref }: CalendarFeedDialogProps) {
+export function CalendarFeedDialog({ open, onOpenChange, label, description }: CalendarFeedDialogProps) {
   const available = useFeatureEnabled(FeatureKeys.CalendarFeed);
   const selectedSiteId = useSiteStore((s) => s.selectedSiteId);
   const [subscriptionLabel, setSubscriptionLabel] = useState('');
@@ -183,7 +181,6 @@ export function CalendarFeedDialog({ open, onOpenChange, label, description, upg
             <FeatureUpsell
               title="Calendar subscriptions"
               description="Keep your schedule live in Outlook, Google Calendar or Apple Calendar. Available on Professional and Enterprise plans."
-              upgradeHref={upgradeHref}
             />
           )}
 

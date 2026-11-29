@@ -124,13 +124,8 @@ function McpQuickStart() {
   );
 }
 
-interface PlatformApiSettingsProps {
-  /** When set, the locked state shows a CTA linking here (e.g. the plans page). */
-  upgradeHref?: string;
-}
-
 /** Write-capable API tokens for AI assistants and services. The shared token screen, plus access. */
-export function PlatformApiSettings({ upgradeHref }: PlatformApiSettingsProps = {}) {
+export function PlatformApiSettings() {
   // Same entitlement as the reporting API: programmatic access is one product capability.
   const apiAccessAllowed = useFeatureEnabled(FeatureKeys.ApiAccess);
   const tokens = useApiAccessTokens(apiAccessAllowed);
@@ -149,7 +144,6 @@ export function PlatformApiSettings({ upgradeHref }: PlatformApiSettingsProps = 
 
   return (
     <TokenSettingsPage
-      upgradeHref={upgradeHref}
       apiAccessAllowed={apiAccessAllowed}
       tokens={tokens}
       title="API & AI access"

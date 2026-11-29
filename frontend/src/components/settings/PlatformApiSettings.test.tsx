@@ -37,6 +37,7 @@ import {
 } from '@foundation/src/lib/api/api-access-tokens-api';
 import { renderWithQuery } from '@foundation/src/test-utils';
 import { mockAuth } from '@foundation/src/test-utils/auth';
+import { UpgradeHrefProvider } from '@foundation/src/contexts/UpgradeHrefContext';
 
 const readToken: ApiAccessTokenSummary = {
   id: 'tok-read',
@@ -61,7 +62,7 @@ const writeToken: ApiAccessTokenSummary = {
 };
 
 function renderPage() {
-  return renderWithQuery(<PlatformApiSettings upgradeHref="/plans" />, { router: true });
+  return renderWithQuery(<UpgradeHrefProvider href="/plans"><PlatformApiSettings /></UpgradeHrefProvider>, { router: true });
 }
 
 beforeEach(() => {

@@ -27,17 +27,12 @@ function parseMetadata(raw: string | null): AuditMetadata | null {
   }
 }
 
-interface AuditLogTabProps {
-  /** Plans/upgrade link shown in the tier-gate upsell (SaaS). */
-  upgradeHref?: string;
-}
-
 /**
  * Tenant-admin audit log (foundation → appears in SaaS + Community). Tier-gated to
  * Professional+ in SaaS via `useFeatureEnabled(FeatureKeys.AuditLog)`; always available in Community.
  * The page itself is already behind RequireTenantAdmin in TenantApp routing.
  */
-export function AuditLogTab({ upgradeHref }: AuditLogTabProps = {}) {
+export function AuditLogTab() {
   const available = useFeatureEnabled(FeatureKeys.AuditLog);
 
   // Server-mode headers: this table is a window onto thousands of rows, so filtering the
@@ -141,7 +136,6 @@ export function AuditLogTab({ upgradeHref }: AuditLogTabProps = {}) {
       <FeatureUpsell
         title="Audit Log"
         description="Available on Professional and Enterprise plans. Review who did what across your organization — sign-ins, admin changes, and break-glass access."
-        upgradeHref={upgradeHref}
       />
     );
   }

@@ -24,6 +24,14 @@ orkyo-saas). The format follows [Keep a Changelog](https://keepachangelog.com/en
   lives in `ActiveAdminGuard`, inside the locked write. `TenantLeaveMembershipPolicy.Evaluate`
   lost its `activeAdminCount` parameter and the `LastAdminCannotLeave` decision;
   `TenantLeaveLookup` lost `ActiveAdminCount`.
+- **Frontend: `TenantApp` takes one `upgradeHref` slot prop.** `reportingApiUnavailableRedirectTo`
+  and `aiAssistantUnavailableRedirectTo` are gone, and so is the per-component `upgradeHref` prop
+  on `AppLayout`, `TopBar`, `TokenSettingsPage`, `AiAssistantSettings`, `OrganizationSettings`,
+  `PlatformApiSettings`, `ReportingApiSettings`, `AuditLogTab`, `CalendarFeedDialog`,
+  `ImportExportDialog`, `SpreadsheetImportWizard` and `FeatureUpsell`. `TenantApp` provides the
+  link once through `UpgradeHrefContext`; `FeatureUpsell` reads it with `useUpgradeHref()`, so a
+  gated surface cannot lose its CTA by a missed prop. Omit the prop (Community) and upsells render
+  without a CTA, as before.
 - **`IInvitationService.InviteUserAsync` is removed.** It was the pre-2026-09 shape kept for one
   SaaS test; call `InviteAsync` and match on `InviteUserResult`.
 - **`AccessMessages.SelfServiceWorkspaceClosed` and `EmailTemplates.GetDesignPartnerConfirmationEmail`

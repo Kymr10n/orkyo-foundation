@@ -53,12 +53,7 @@ import { FeatureUpsell } from "@foundation/src/components/ui/FeatureUpsell";
 import { FeatureKeys } from "@foundation/contracts/plans";
 import { useFeatureEnabled } from "@foundation/src/hooks/useFeatureEnabled";
 
-interface OrganizationSettingsProps {
-  /** Where the export upsell's CTA points when the plan lacks the feature. Omit to hide the CTA. */
-  upgradeHref?: string;
-}
-
-export function OrganizationSettings({ upgradeHref }: OrganizationSettingsProps = {}) {
+export function OrganizationSettings() {
   const { membership, appUser, clearMembership } = useAuth();
   // Server-enforced too (FeatureKeys.DataExport → 403); this just keeps the card
   // from offering a button that can only fail.
@@ -259,7 +254,6 @@ export function OrganizationSettings({ upgradeHref }: OrganizationSettingsProps 
             <FeatureUpsell
               title="Data export / import"
               description="Download your organization as JSON, and move data in and out per page. Available on Professional and Enterprise plans."
-              upgradeHref={upgradeHref}
             />
           ) : (
             <>
