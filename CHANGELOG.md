@@ -136,6 +136,9 @@ orkyo-saas). The format follows [Keep a Changelog](https://keepachangelog.com/en
   allow-list can drift safely.
 
 ### Fixed
+- **A criterion cannot be created with duplicate enum values.** Create and update now share one
+  uniqueness rule (`CriterionEnumValueRules`); before, only the update validator rejected them, so
+  a criterion could be created in a shape it could not be updated to.
 - **Capacity checks compare the peak load, not the sum** (`ResourceLoad`). A Fractional resource
   was flagged when bookings that never ran at the same time added up past its availability; now
   only the highest load at one instant counts, and touching bookings do not stack. A stored booking
