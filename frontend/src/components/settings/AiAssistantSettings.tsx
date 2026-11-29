@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { Alert, AlertDescription } from "@foundation/src/components/ui/alert";
 import { Button } from "@foundation/src/components/ui/button";
 import { FeatureUpsell } from "@foundation/src/components/ui/FeatureUpsell";
+import { useUpgradeHref } from "@foundation/src/contexts/UpgradeHrefContext";
 import { Input } from "@foundation/src/components/ui/input";
 import { Checkbox } from "@foundation/src/components/ui/checkbox";
 import { Label } from "@foundation/src/components/ui/label";
@@ -26,11 +27,6 @@ import {
 } from "@foundation/src/hooks/useAiAssistant";
 import type { AiDailyLimits, AiUserAllowance } from "@foundation/src/lib/api/ai-api";
 
-export interface AiAssistantSettingsProps {
-  /** Where to send someone whose plan does not include the assistant. Omitted in Community. */
-  upgradeHref?: string;
-}
-
 /**
  * Administration for the AI assistant: the workspace's own provider key, and who may
  * spend it.
@@ -40,8 +36,9 @@ export interface AiAssistantSettingsProps {
  * access is deny-by-default: members appear in the table with no access until an admin
  * grants them a monthly budget.
  */
-export function AiAssistantSettings({ upgradeHref }: AiAssistantSettingsProps = {}) {
+export function AiAssistantSettings() {
   const entitled = useFeatureEnabled(FeatureKeys.AiAssistant);
+  const upgradeHref = useUpgradeHref();
 
   const { data: credential, isLoading: credentialLoading } = useAiCredential(entitled);
   const { data: allowances, isLoading: allowancesLoading } = useAiAllowances(entitled);
@@ -60,7 +57,6 @@ export function AiAssistantSettings({ upgradeHref }: AiAssistantSettingsProps = 
         <FeatureUpsell
           title="AI assistant"
           description="Available on Professional and Enterprise plans. Ask questions about your schedule and get guided help resolving conflicts."
-          upgradeHref={upgradeHref}
         >
           <ul className="list-disc list-inside space-y-1.5 text-sm text-muted-foreground">
             <li>Ask about requests, resources and conflicts in plain language</li>

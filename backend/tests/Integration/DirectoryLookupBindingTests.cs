@@ -32,6 +32,7 @@ public sealed class DirectoryLookupBindingTests
             OrgId = Guid.NewGuid(),
             OrgSlug = "test-tenant",
             DbConnectionString = _fixture.TestTenantConnectionString,
+            Status = "active",
         };
 
         var types = new ResourceTypeRepository(org, factory);

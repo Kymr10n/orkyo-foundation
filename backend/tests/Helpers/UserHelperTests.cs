@@ -1,5 +1,6 @@
 using Api.Helpers;
 using Api.Models;
+using Api.Security;
 using Npgsql;
 
 namespace Orkyo.Foundation.Tests.Helpers;
@@ -25,28 +26,6 @@ public class UserHelperTests
     public void ParseUserStatus_ShouldThrow_ForUnknownStatus(string input)
     {
         var act = () => UserHelper.ParseUserStatus(input);
-        act.Should().Throw<ArgumentException>().WithMessage($"*{input}*");
-    }
-
-    // --- ParseUserRole ---
-
-    [Theory]
-    [InlineData("admin", UserRole.Admin)]
-    [InlineData("ADMIN", UserRole.Admin)]
-    [InlineData("editor", UserRole.Editor)]
-    [InlineData("EDITOR", UserRole.Editor)]
-    [InlineData("viewer", UserRole.Viewer)]
-    [InlineData("VIEWER", UserRole.Viewer)]
-    public void ParseUserRole_ShouldParseCaseInsensitive(string input, UserRole expected) =>
-        UserHelper.ParseUserRole(input).Should().Be(expected);
-
-    [Theory]
-    [InlineData("none")]
-    [InlineData("superadmin")]
-    [InlineData("")]
-    public void ParseUserRole_ShouldThrow_ForUnknownRole(string input)
-    {
-        var act = () => UserHelper.ParseUserRole(input);
         act.Should().Throw<ArgumentException>().WithMessage($"*{input}*");
     }
 
@@ -126,7 +105,7 @@ public class UserHelperMapUserTests
 
         user.Id.Should().Be(new Guid("22222222-2222-2222-2222-222222222222"));
         user.Status.Should().Be(UserStatus.Disabled);
-        user.Role.Should().Be(UserRole.Editor);
+        user.Role.Should().Be(TenantRole.Editor);
         user.IsTenantAdmin.Should().BeFalse();
         user.LastLoginAt.Should().Be(new DateTime(2024, 3, 10, 8, 0, 0));
     }
@@ -140,7 +119,7 @@ public class UserHelperMapUserTests
         var user = UserHelper.MapUser(reader);
 
         user.Status.Should().Be(UserStatus.PendingVerification);
-        user.Role.Should().Be(UserRole.Viewer);
+        user.Role.Should().Be(TenantRole.Viewer);
         user.LastLoginAt.Should().BeNull();
     }
 }

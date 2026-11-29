@@ -2,6 +2,7 @@ using System.ComponentModel;
 using Api.Helpers;
 using Api.Models;
 using Api.Security;
+using Api.Services;
 using Api.Services.AutoSchedule;
 using FluentValidation;
 using ModelContextProtocol;
@@ -31,7 +32,7 @@ public sealed class AutoScheduleTools
     private readonly IValidator<AutoScheduleApplyRequest> _applyValidator;
     private readonly McpSolveThrottle _throttle;
     private readonly IAuthorizationContext _authorization;
-    private readonly ICurrentTenant _tenant;
+    private readonly OrgContext _tenant;
 
     public AutoScheduleTools(
         IAutoScheduleService autoSchedule,
@@ -39,7 +40,7 @@ public sealed class AutoScheduleTools
         IValidator<AutoScheduleApplyRequest> applyValidator,
         McpSolveThrottle throttle,
         IAuthorizationContext authorization,
-        ICurrentTenant tenant)
+        OrgContext tenant)
     {
         _autoSchedule = autoSchedule;
         _previewValidator = previewValidator;
@@ -75,7 +76,7 @@ public sealed class AutoScheduleTools
             siteId, horizonStart, horizonEnd, requestIds, respectSchedulingSettings, resourceTypeKeys);
         await McpToolGuards.EnsureValidAsync(_previewValidator, request, ct);
 
-        using var _ = await _throttle.AcquireAsync(_tenant.TenantId, ct);
+        using var _ = await _throttle.AcquireAsync(_tenant.OrgId, ct);
 
         AutoSchedulePreviewResponse plan;
         try
@@ -131,7 +132,7 @@ public sealed class AutoScheduleTools
             previewFingerprint, resourceTypeKeys);
         await McpToolGuards.EnsureValidAsync(_applyValidator, request, ct);
 
-        using var _ = await _throttle.AcquireAsync(_tenant.TenantId, ct);
+        using var _ = await _throttle.AcquireAsync(_tenant.OrgId, ct);
 
         try
         {

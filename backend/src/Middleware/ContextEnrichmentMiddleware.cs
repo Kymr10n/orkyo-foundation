@@ -14,7 +14,7 @@ namespace Api.Middleware;
 /// Middleware that enriches the request context with security information.
 /// Resolves:
 /// - PrincipalContext (authenticated user identity)
-/// - TenantContext (resolved tenant)
+/// - OrgContext (resolved tenant)
 /// - AuthorizationContext (user's role in tenant)
 ///
 /// Also ensures user stub exists in tenant database for FK references.
@@ -50,7 +50,6 @@ public sealed class ContextEnrichmentMiddleware
     public async Task InvokeAsync(
         HttpContext context,
         CurrentPrincipal currentPrincipal,
-        CurrentTenant currentTenant,
         CurrentAuthorizationContext currentAuthContext,
         IIdentityLinkService identityLinkService,
         ITenantUserService tenantUserService,
@@ -61,11 +60,9 @@ public sealed class ContextEnrichmentMiddleware
         currentPrincipal.SetContext(principal);
 
         // Step 2: Get tenant context (already resolved by TenantMiddleware)
-        var tenantContext = context.Items[HttpContextItemKeys.TenantContext] as TenantContext;
+        var tenantContext = context.Items[HttpContextItemKeys.OrgContext] as OrgContext;
         if (tenantContext != null)
         {
-            currentTenant.SetContext(tenantContext);
-
             // Step 3: Resolve authorization context (role in tenant)
             if (principal.IsAuthenticated)
             {
@@ -83,12 +80,11 @@ public sealed class ContextEnrichmentMiddleware
                 // Tracked in-memory: skip redundant INSERT ON CONFLICT after first success
                 if (authContext.IsMember)
                 {
-                    var stubKey = $"{StubKeyPrefix}{principal.UserId}:{tenantContext.TenantId}";
+                    var stubKey = $"{StubKeyPrefix}{principal.UserId}:{tenantContext.OrgId}";
                     if (!_cache.TryGet<bool>(stubKey, out _))
                     {
-                        var orgContext = tenantContext.ToOrgContext();
                         await tenantUserService.CreateUserStubInTenantDatabaseAsync(
-                            orgContext, principal.UserId, principal.Email);
+                            tenantContext, principal.UserId, principal.Email);
                         // Cache only after the INSERT succeeds: a positive entry written
                         // before a failed insert would suppress retries for the whole TTL,
                         // turning one transient DB error into 5 minutes of FK failures.
@@ -98,7 +94,7 @@ public sealed class ContextEnrichmentMiddleware
 
                 _logger.LogDebug(
                     "Context enriched: User={UserId}, Tenant={TenantSlug}, Role={Role}",
-                    principal.UserId, tenantContext.TenantSlug, authContext.Role);
+                    principal.UserId, tenantContext.OrgSlug, authContext.Role);
             }
         }
 
@@ -228,27 +224,27 @@ public sealed class ContextEnrichmentMiddleware
     /// outright as well.
     /// </summary>
     private AuthorizationContext ResolveApiTokenAuthorizationContext(
-        HttpContext context, TenantContext tenant)
+        HttpContext context, OrgContext tenant)
     {
         var token = context.Items[ApiAccessTokenContextKeys.TokenRecord] as ApiAccessTokenRecord;
 
-        if (token is null || token.TenantId != tenant.TenantId)
+        if (token is null || token.TenantId != tenant.OrgId)
         {
             _logger.LogWarning(
                 "API token tenant mismatch or missing record: token={TokenTenant}, request={RequestTenant}",
-                token?.TenantId, tenant.TenantId);
+                token?.TenantId, tenant.OrgId);
             return new AuthorizationContext
             {
-                TenantId = tenant.TenantId,
-                TenantSlug = tenant.TenantSlug,
+                TenantId = tenant.OrgId,
+                TenantSlug = tenant.OrgSlug,
                 Role = TenantRole.None,
             };
         }
 
         return new AuthorizationContext
         {
-            TenantId = tenant.TenantId,
-            TenantSlug = tenant.TenantSlug,
+            TenantId = tenant.OrgId,
+            TenantSlug = tenant.OrgSlug,
             Role = token.EffectiveRole,
         };
     }
@@ -282,22 +278,22 @@ public sealed class ContextEnrichmentMiddleware
         IIdentityLinkService identityLinkService,
         IBreakGlassSessionStore breakGlassSessionService,
         Guid userId,
-        TenantContext tenant,
+        OrgContext tenant,
         bool isSiteAdmin)
     {
         // Site admins require an active break-glass session to access tenant data.
         // This prevents always-on privileged access; access must be explicitly declared.
         if (isSiteAdmin)
         {
-            if (breakGlassSessionService.HasActiveSession(userId, tenant.TenantSlug))
+            if (breakGlassSessionService.HasActiveSession(userId, tenant.OrgSlug))
             {
                 // Break-glass access is audited once per session at grant/revoke time in the
                 // break-glass endpoints (break_glass.granted / .revoked), NOT here — this middleware
                 // runs on every request and would otherwise write one audit row per request.
                 return new AuthorizationContext
                 {
-                    TenantId = tenant.TenantId,
-                    TenantSlug = tenant.TenantSlug,
+                    TenantId = tenant.OrgId,
+                    TenantSlug = tenant.OrgSlug,
                     Role = TenantRole.Admin
                 };
             }
@@ -306,31 +302,31 @@ public sealed class ContextEnrichmentMiddleware
             // lookup. Site admins can be legitimate members of tenants.
             _logger.LogDebug(
                 "Site admin {AdminId} has no active break-glass session for tenant {TenantSlug}, checking regular membership",
-                userId, tenant.TenantSlug);
+                userId, tenant.OrgSlug);
         }
 
         // Check role cache
         // Evicted by the membership writes (role change, removal) through the same key builder.
-        var cacheKey = IdentityCacheKeys.Role(userId, tenant.TenantId);
+        var cacheKey = IdentityCacheKeys.Role(userId, tenant.OrgId);
         if (_cache.TryGet<TenantRole>(cacheKey, out var cachedRole))
         {
             return new AuthorizationContext
             {
-                TenantId = tenant.TenantId,
-                TenantSlug = tenant.TenantSlug,
+                TenantId = tenant.OrgId,
+                TenantSlug = tenant.OrgSlug,
                 Role = cachedRole
             };
         }
 
-        var role = await identityLinkService.GetUserTenantRoleAsync(userId, tenant.TenantId);
+        var role = await identityLinkService.GetUserTenantRoleAsync(userId, tenant.OrgId);
 
         // Cache the result
         _cache.Set(cacheKey, role, CacheTtl);
 
         return new AuthorizationContext
         {
-            TenantId = tenant.TenantId,
-            TenantSlug = tenant.TenantSlug,
+            TenantId = tenant.OrgId,
+            TenantSlug = tenant.OrgSlug,
             Role = role
         };
     }

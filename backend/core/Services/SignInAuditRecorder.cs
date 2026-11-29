@@ -65,21 +65,19 @@ public sealed class SignInAuditRecorder : ISignInAuditRecorder
             if (tenant is null)
                 return;
 
-            var org = tenant.ToOrgContext();
-
             // Ensure the tenant-DB user stub exists so actor_user_id → users FK resolves; then attribute
             // the sign-in to the user. Without an email we can't create the stub, so fall back to a
             // system-actor event rather than risk an FK violation that would drop the row.
             Guid? actorUserId = null;
             if (!string.IsNullOrEmpty(email))
             {
-                await _tenantUserService.CreateUserStubInTenantDatabaseAsync(org, userId, email, ct);
+                await _tenantUserService.CreateUserStubInTenantDatabaseAsync(tenant, userId, email, ct);
                 actorUserId = userId;
             }
 
             await _tenantUserService.RecordAuditEventAsync(
-                org, action, actorUserId,
-                targetType: "tenant", targetId: tenant.TenantId.ToString(), metadata: new { email }, ct: ct);
+                tenant, action, actorUserId,
+                targetType: "tenant", targetId: tenant.OrgId.ToString(), metadata: new { email }, ct: ct);
         }
         catch (Exception ex)
         {

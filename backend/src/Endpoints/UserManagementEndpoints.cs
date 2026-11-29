@@ -1,4 +1,5 @@
 using Api.Configuration;
+using Api.Constants;
 using Api.Helpers;
 using Api.Middleware;
 using Api.Models;
@@ -69,7 +70,7 @@ public static class UserManagementEndpoints
                 if (user == null) throw new ArgumentException("Invalid or expired invitation token");
                 return new
                 {
-                    user = new { id = user!.Id, email = user.Email, displayName = user.DisplayName, role = user.Role.ToString().ToLowerInvariant() },
+                    user = new { id = user!.Id, email = user.Email, displayName = user.DisplayName, role = RoleConstants.ToDbValue(user.Role) },
                     message = "Account created successfully. You can now log in."
                 };
             }))
@@ -84,7 +85,7 @@ public static class UserManagementEndpoints
 
     private static async Task<IResult> GetAllUsers(HttpContext context, IUserManagementService userManagementService, CancellationToken ct = default)
     {
-        var org = context.GetTenantContext().ToOrgContext();
+        var org = context.GetOrgContext();
         var users = await userManagementService.GetAllUsersAsync(org, ct);
         return Results.Ok(new
         {
@@ -93,7 +94,7 @@ public static class UserManagementEndpoints
                 id = u.Id,
                 email = u.Email,
                 displayName = u.DisplayName,
-                role = u.Role.ToString().ToLowerInvariant(),
+                role = RoleConstants.ToDbValue(u.Role),
                 status = u.Status.ToString().ToLowerInvariant(),
                 isTenantAdmin = u.IsTenantAdmin,
                 createdAt = u.CreatedAt,
@@ -108,18 +109,18 @@ public static class UserManagementEndpoints
         CancellationToken ct = default) =>
             await EndpointHelpers.ExecuteAsync(request, validator, async () =>
             {
-                var tc = context.GetTenantContext();
+                var tc = context.GetOrgContext();
                 var userId = currentPrincipal.RequireUserId();
                 return await invitationService.InviteAsync(tc, userId, request.Email, request.Role, ct) switch
                 {
                     InviteUserResult.Invited(var invitation, _) => Results.Ok(new
                     {
-                        invitation = new { id = invitation.Id, email = invitation.Email, role = invitation.Role.ToString().ToLowerInvariant(), expiresAt = invitation.ExpiresAt },
+                        invitation = new { id = invitation.Id, email = invitation.Email, role = RoleConstants.ToDbValue(invitation.Role), expiresAt = invitation.ExpiresAt },
                         message = "Invitation sent successfully"
                     }),
                     InviteUserResult.AddedDirectly added => Results.Ok(new
                     {
-                        member = new { userId = added.UserId, email = added.Email, role = added.Role.ToString().ToLowerInvariant() },
+                        member = new { userId = added.UserId, email = added.Email, role = RoleConstants.ToDbValue(added.Role) },
                         message = "User added to the organization"
                     }),
                     _ => ErrorResponses.Conflict("This user is already a member of the organization"),
@@ -133,12 +134,10 @@ public static class UserManagementEndpoints
         CancellationToken ct = default) =>
             await EndpointHelpers.ExecuteAsync(request, validator, async () =>
             {
-                var org = context.GetTenantContext().ToOrgContext();
+                var org = context.GetOrgContext();
                 var currentUserId = currentPrincipal.RequireUserId();
                 if (userId == currentUserId) throw new ArgumentException("You cannot change your own role");
-                var result = await userManagementService.UpdateUserRoleAsync(org, userId, request.Role, currentUserId, ct);
-                if (result.Error != null) return ErrorResponses.BadRequest(result.Error);
-                if (!result.Success) throw new NotFoundException("User not found");
+                await userManagementService.UpdateUserRoleAsync(org, userId, request.Role, currentUserId, ct);
                 return Results.Ok(new { message = "User role updated successfully" });
             }, logger, "UpdateUserRole");
 
@@ -147,18 +146,16 @@ public static class UserManagementEndpoints
         ICurrentPrincipal currentPrincipal, Guid userId,
         CancellationToken ct = default)
     {
-        var org = context.GetTenantContext().ToOrgContext();
+        var org = context.GetOrgContext();
         var currentUserId = currentPrincipal.RequireUserId();
         if (userId == currentUserId) throw new ArgumentException("You cannot delete your own account");
-        var result = await userManagementService.DeleteUserAsync(org, userId, currentUserId, ct);
-        if (result.Error != null) return ErrorResponses.BadRequest(result.Error);
-        if (!result.Success) throw new NotFoundException("User not found");
+        await userManagementService.DeleteUserAsync(org, userId, currentUserId, ct);
         return Results.Ok(new { message = "User deleted successfully" });
     }
 
     private static async Task<IResult> GetPendingInvitations(HttpContext context, IInvitationService invitationService, CancellationToken ct = default)
     {
-        var tc = context.GetTenantContext();
+        var tc = context.GetOrgContext();
         var invitations = await invitationService.GetPendingInvitationsAsync(tc, ct) ?? [];
         return Results.Ok(new
         {
@@ -166,7 +163,7 @@ public static class UserManagementEndpoints
             {
                 id = i.Id,
                 email = i.Email,
-                role = i.Role.ToString().ToLowerInvariant(),
+                role = RoleConstants.ToDbValue(i.Role),
                 expiresAt = i.ExpiresAt,
                 createdAt = i.CreatedAt
             })
@@ -178,7 +175,7 @@ public static class UserManagementEndpoints
         ICurrentPrincipal currentPrincipal, Guid invitationId,
         CancellationToken ct = default)
     {
-        var tc = context.GetTenantContext();
+        var tc = context.GetOrgContext();
         var userId = currentPrincipal.RequireUserId();
         var success = await invitationService.RevokeInvitationAsync(tc, invitationId, userId, ct);
         if (!success) throw new NotFoundException("Invitation not found or already accepted");
@@ -190,7 +187,7 @@ public static class UserManagementEndpoints
         ICurrentPrincipal currentPrincipal, Guid invitationId,
         CancellationToken ct = default)
     {
-        var tc = context.GetTenantContext();
+        var tc = context.GetOrgContext();
         var userId = currentPrincipal.RequireUserId();
         var success = await invitationService.ResendInvitationAsync(tc, invitationId, userId, ct);
         if (!success) throw new NotFoundException("Invitation not found or already accepted");

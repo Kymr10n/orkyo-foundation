@@ -28,7 +28,7 @@ public class TenantHostnamePolicyTests
     [Fact]
     public void BuildHostname_Throws_WhenSlugIsEmpty()
     {
-        // ICurrentTenant.TenantSlug is "" when no tenant resolved; ".orkyo.com" must never ship.
+        // A request with no resolved tenant has no slug; ".orkyo.com" must never ship.
         var build = () => TenantHostnamePolicy.BuildHostname("orkyo.com", null, "");
         build.Should().Throw<ArgumentException>();
     }

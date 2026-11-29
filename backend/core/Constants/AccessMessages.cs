@@ -7,16 +7,11 @@ namespace Api.Constants;
 /// meets two of them should not be told two different things.
 /// </summary>
 /// <remarks>
-/// INTERIM (early access): the invitation-only wording belongs to the design-partner
-/// programme. When self-serve sign-up reopens these strings go with it — see
-/// <c>orkyo-saas/docs/early-access.md</c>.
+/// Only wording both editions deliver lives here. The SaaS-only refusal for self-service
+/// workspace creation (design-partner programme) is <c>DesignPartnerMessages</c> in orkyo-saas.
 /// </remarks>
 public static class AccessMessages
 {
     /// <summary>Someone authenticated successfully but nobody has invited them.</summary>
     public const string InvitationOnly = "Access to Orkyo is currently by invitation only.";
-
-    /// <summary>A signed-in user tried to create their own workspace.</summary>
-    public const string SelfServiceWorkspaceClosed =
-        "Workspace creation is currently by invitation only. Apply for access at orkyo.com/design-partners.";
 }

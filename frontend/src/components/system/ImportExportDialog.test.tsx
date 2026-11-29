@@ -19,6 +19,7 @@ vi.mock('@foundation/src/hooks/useFeatureEnabled', () => ({
 // Labels, description and formats now come from the page's registration, so the
 // dialog is driven by the store the way it is in the app.
 import { useUiActionsStore } from '@foundation/src/store/ui-actions-store';
+import { UpgradeHrefProvider } from '@foundation/src/contexts/UpgradeHrefContext';
 
 function registerSpaces() {
   useUiActionsStore.setState({
@@ -132,7 +133,9 @@ describe('ImportExportDialog', () => {
       (mode) => {
         render(
           <MemoryRouter>
-            <ImportExportDialog {...defaultProps} mode={mode} upgradeHref="/account?tab=plans" />
+            <UpgradeHrefProvider href="/account?tab=plans">
+              <ImportExportDialog {...defaultProps} mode={mode} />
+            </UpgradeHrefProvider>
           </MemoryRouter>,
         );
 

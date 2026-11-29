@@ -24,7 +24,7 @@ public class ExportService : IExportService
     private readonly IRequestRepository _requestRepo;
     private readonly IListDefinitionRepository _listDefinitionRepo;
     private readonly IListInstanceRepository _listInstanceRepo;
-    private readonly ICurrentTenant _currentTenant;
+    private readonly OrgContext _currentTenant;
     private readonly TimeProvider _time;
 
     public ExportService(
@@ -41,7 +41,7 @@ public class ExportService : IExportService
         IRequestRepository requestRepo,
         IListDefinitionRepository listDefinitionRepo,
         IListInstanceRepository listInstanceRepo,
-        ICurrentTenant currentTenant,
+        OrgContext currentTenant,
         TimeProvider time)
     {
         _siteRepo = siteRepo;
@@ -94,7 +94,7 @@ public class ExportService : IExportService
             Provenance = new ExportProvenance
             {
                 ExportTimestamp = _time.GetUtcNow().UtcDateTime,
-                TenantSlug = _currentTenant.TenantSlug,
+                TenantSlug = _currentTenant.OrgSlug,
                 SiteIds = filteredSites.Select(s => s.Id).ToList(),
                 SchemaVersion = schemaVersion
             },

@@ -13,6 +13,7 @@ import {
 } from "@foundation/src/components/ui/dialog";
 import { ConfirmDialog } from "@foundation/src/components/ui/ConfirmDialog";
 import { FeatureUpsell } from "@foundation/src/components/ui/FeatureUpsell";
+import { useUpgradeHref } from "@foundation/src/contexts/UpgradeHrefContext";
 import { FormDialog } from "@foundation/src/components/ui/FormDialog";
 import { Input } from "@foundation/src/components/ui/input";
 import { Label } from "@foundation/src/components/ui/label";
@@ -527,8 +528,6 @@ export function CreateTokenDialog<TExtra extends object, TRequest>({
 // ── Page ─────────────────────────────────────────────────────────────────────
 
 interface TokenSettingsPageProps<T extends TokenSummaryLike> {
-  /** When set, the locked state shows a CTA linking here (e.g. the plans page). */
-  upgradeHref?: string;
   /** The API-access entitlement; the list query runs only with it. */
   apiAccessAllowed: boolean;
   tokens: { data?: T[]; isLoading: boolean; error: unknown; refetch: () => unknown };
@@ -557,7 +556,6 @@ interface TokenSettingsPageProps<T extends TokenSummaryLike> {
  * class passes only what differs — its copy, its extra column, its create fields and its hooks.
  */
 export function TokenSettingsPage<T extends TokenSummaryLike>({
-  upgradeHref,
   apiAccessAllowed,
   tokens,
   title,
@@ -575,6 +573,7 @@ export function TokenSettingsPage<T extends TokenSummaryLike>({
   revokeMutation,
 }: TokenSettingsPageProps<T>) {
   const { isLoading: authLoading } = useAuth();
+  const upgradeHref = useUpgradeHref();
   const [createOpen, setCreateOpen] = useState(false);
   const [rawToken, setRawToken] = useState<string | null>(null);
   const [revokeTarget, setRevokeTarget] = useState<T | null>(null);
@@ -593,7 +592,7 @@ export function TokenSettingsPage<T extends TokenSummaryLike>({
     // plans), a plain unavailable notice.
     if (upgradeHref) {
       return (
-        <FeatureUpsell title={upsell.title} description={upsell.description} upgradeHref={upgradeHref}>
+        <FeatureUpsell title={upsell.title} description={upsell.description}>
           {upsell.points}
         </FeatureUpsell>
       );
