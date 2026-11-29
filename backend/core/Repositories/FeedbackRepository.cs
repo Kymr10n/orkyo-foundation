@@ -19,7 +19,7 @@ public interface IFeedbackRepository
 /// triage every submission in one place — table created by migration 1170). Records the originating
 /// tenant via <c>tenant_id</c>. Raw SQL via the foundation Npgsql helpers; no EF.
 /// </summary>
-public class FeedbackRepository(ICurrentTenant currentTenant, IDbConnectionFactory connectionFactory)
+public class FeedbackRepository(OrgContext org, IDbConnectionFactory connectionFactory)
     : IFeedbackRepository
 {
     // Detail column order shared by GetByIdAsync + UpdateAsync (matches MapDetail).
@@ -42,7 +42,7 @@ public class FeedbackRepository(ICurrentTenant currentTenant, IDbConnectionFacto
             RETURNING id, feedback_type, title, description, status, created_at",
             p =>
             {
-                p.AddWithValue("tenant_id", currentTenant.RequireTenantId());
+                p.AddWithValue("tenant_id", org.OrgId);
                 p.AddNullable("user_id", userId);
                 p.AddWithValue("feedback_type", request.FeedbackType);
                 p.AddWithValue("title", request.Title);

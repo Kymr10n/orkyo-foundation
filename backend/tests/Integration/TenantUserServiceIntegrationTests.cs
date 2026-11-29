@@ -124,6 +124,7 @@ public sealed class TenantUserServiceIntegrationTests
         OrgId = Guid.NewGuid(),
         OrgSlug = "test-tenant",
         DbConnectionString = _fixture.TestTenantConnectionString,
+        Status = "active",
     };
 
     // ── direct DB readers (bypass the service under test) ────────────────────

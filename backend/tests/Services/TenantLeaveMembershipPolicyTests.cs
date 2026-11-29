@@ -10,7 +10,7 @@ public class TenantLeaveMembershipPolicyTests
     {
         var ownerId = Guid.NewGuid();
 
-        var decision = TenantLeaveMembershipPolicy.Evaluate(ownerId, ownerId, RoleConstants.Admin, activeAdminCount: 2);
+        var decision = TenantLeaveMembershipPolicy.Evaluate(ownerId, ownerId, RoleConstants.Admin);
 
         decision.Should().Be(TenantLeaveMembershipDecision.OwnerCannotLeave);
     }
@@ -18,31 +18,19 @@ public class TenantLeaveMembershipPolicyTests
     [Fact]
     public void Evaluate_ShouldReturnNotMember_WhenRoleIsMissing()
     {
-        var decision = TenantLeaveMembershipPolicy.Evaluate(Guid.NewGuid(), Guid.NewGuid(), actorRole: null, activeAdminCount: 2);
+        var decision = TenantLeaveMembershipPolicy.Evaluate(Guid.NewGuid(), Guid.NewGuid(), actorRole: null);
 
         decision.Should().Be(TenantLeaveMembershipDecision.NotMember);
     }
 
-    [Fact]
-    public void Evaluate_ShouldReturnLastAdminCannotLeave_WhenActorIsLastActiveAdmin()
+    [Theory]
+    [InlineData(RoleConstants.Admin)]
+    [InlineData(RoleConstants.Editor)]
+    [InlineData(RoleConstants.Viewer)]
+    public void Evaluate_ShouldReturnAllowed_ForAnyNonOwnerMember(string role)
     {
-        var decision = TenantLeaveMembershipPolicy.Evaluate(Guid.NewGuid(), Guid.NewGuid(), RoleConstants.Admin, activeAdminCount: 1);
-
-        decision.Should().Be(TenantLeaveMembershipDecision.LastAdminCannotLeave);
-    }
-
-    [Fact]
-    public void Evaluate_ShouldReturnAllowed_WhenActorIsAdminButNotLast()
-    {
-        var decision = TenantLeaveMembershipPolicy.Evaluate(Guid.NewGuid(), Guid.NewGuid(), RoleConstants.Admin, activeAdminCount: 2);
-
-        decision.Should().Be(TenantLeaveMembershipDecision.Allowed);
-    }
-
-    [Fact]
-    public void Evaluate_ShouldReturnAllowed_WhenActorIsNonAdminMember()
-    {
-        var decision = TenantLeaveMembershipPolicy.Evaluate(Guid.NewGuid(), Guid.NewGuid(), RoleConstants.Editor, activeAdminCount: 1);
+        // The last-active-admin refusal is the membership delete's own guard, not a policy input.
+        var decision = TenantLeaveMembershipPolicy.Evaluate(Guid.NewGuid(), Guid.NewGuid(), role);
 
         decision.Should().Be(TenantLeaveMembershipDecision.Allowed);
     }

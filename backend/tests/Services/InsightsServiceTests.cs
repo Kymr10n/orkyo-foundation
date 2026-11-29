@@ -29,7 +29,7 @@ public class InsightsServiceTests
 
     public InsightsServiceTests()
     {
-        var org = new OrgContext { OrgId = Guid.NewGuid(), OrgSlug = "test", DbConnectionString = "unused" };
+        var org = new OrgContext { OrgId = Guid.NewGuid(), OrgSlug = "test", DbConnectionString = "unused", Status = "active" };
         _service = new InsightsService(
             org, _db.Object, _timeline.Object,
             _resources.Object, _resourceTypes.Object, _assignments.Object, _availability.Object,

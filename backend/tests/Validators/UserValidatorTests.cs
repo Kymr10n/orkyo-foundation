@@ -1,5 +1,6 @@
 using Api.Endpoints;
 using Api.Models;
+using Api.Security;
 using Api.Validators;
 using FluentValidation;
 
@@ -55,15 +56,15 @@ public class UserValidatorTests
     [Fact]
     public void Invite_ValidRequest_Passes()
     {
-        var result = _inviteValidator.Validate(new InviteUserRequest("user@example.com", UserRole.Editor));
+        var result = _inviteValidator.Validate(new InviteUserRequest("user@example.com", TenantRole.Editor));
         Assert.True(result.IsValid);
     }
 
     [Theory]
-    [InlineData(UserRole.Admin)]
-    [InlineData(UserRole.Editor)]
-    [InlineData(UserRole.Viewer)]
-    public void Invite_AllValidRoles_Pass(UserRole role)
+    [InlineData(TenantRole.Admin)]
+    [InlineData(TenantRole.Editor)]
+    [InlineData(TenantRole.Viewer)]
+    public void Invite_AllValidRoles_Pass(TenantRole role)
     {
         var result = _inviteValidator.Validate(new InviteUserRequest("user@example.com", role));
         Assert.True(result.IsValid);
@@ -74,7 +75,7 @@ public class UserValidatorTests
     [InlineData(null)]
     public void Invite_EmptyEmail_Fails(string? email)
     {
-        var result = _inviteValidator.Validate(new InviteUserRequest(email!, UserRole.Editor));
+        var result = _inviteValidator.Validate(new InviteUserRequest(email!, TenantRole.Editor));
         Assert.False(result.IsValid);
         Assert.Contains(result.Errors, e => e.PropertyName == "Email");
     }
@@ -85,15 +86,17 @@ public class UserValidatorTests
     [InlineData("missing-domain@")]
     public void Invite_InvalidEmail_Fails(string email)
     {
-        var result = _inviteValidator.Validate(new InviteUserRequest(email, UserRole.Editor));
+        var result = _inviteValidator.Validate(new InviteUserRequest(email, TenantRole.Editor));
         Assert.False(result.IsValid);
         Assert.Contains(result.Errors, e => e.ErrorMessage.Contains("valid email"));
     }
 
-    [Fact]
-    public void Invite_InvalidRole_Fails()
+    [Theory]
+    [InlineData((TenantRole)99)]
+    [InlineData(TenantRole.None)]
+    public void Invite_InvalidRole_Fails(TenantRole role)
     {
-        var result = _inviteValidator.Validate(new InviteUserRequest("user@example.com", (UserRole)99));
+        var result = _inviteValidator.Validate(new InviteUserRequest("user@example.com", role));
         Assert.False(result.IsValid);
         Assert.Contains(result.Errors, e => e.ErrorMessage.Contains("Role is not valid"));
     }
@@ -159,19 +162,21 @@ public class UserValidatorTests
     #region UpdateUserRoleRequest
 
     [Theory]
-    [InlineData(UserRole.Admin)]
-    [InlineData(UserRole.Editor)]
-    [InlineData(UserRole.Viewer)]
-    public void UpdateRole_ValidRoles_Pass(UserRole role)
+    [InlineData(TenantRole.Admin)]
+    [InlineData(TenantRole.Editor)]
+    [InlineData(TenantRole.Viewer)]
+    public void UpdateRole_ValidRoles_Pass(TenantRole role)
     {
         var result = _roleValidator.Validate(new UpdateUserRoleRequest(role));
         Assert.True(result.IsValid);
     }
 
-    [Fact]
-    public void UpdateRole_InvalidRole_Fails()
+    [Theory]
+    [InlineData((TenantRole)99)]
+    [InlineData(TenantRole.None)]
+    public void UpdateRole_InvalidRole_Fails(TenantRole role)
     {
-        var result = _roleValidator.Validate(new UpdateUserRoleRequest((UserRole)99));
+        var result = _roleValidator.Validate(new UpdateUserRoleRequest(role));
         Assert.False(result.IsValid);
         Assert.Contains(result.Errors, e => e.ErrorMessage.Contains("Role is not valid"));
     }

@@ -29,7 +29,7 @@ public sealed class ReportingQueryService : IReportingQueryService
             query.To ?? _time.GetUtcNow().UtcDateTime);
 
     public async Task<ReportingResult<SpaceUtilizationRow>> GetSpaceUtilizationAsync(
-        TenantContext tenant, ReportingQuery query, CancellationToken ct = default)
+        OrgContext tenant, ReportingQuery query, CancellationToken ct = default)
     {
         var (paged, from, to) = ResolveWindow(query);
         var periodHours = (to - from).TotalHours;
@@ -96,7 +96,7 @@ public sealed class ReportingQueryService : IReportingQueryService
     }
 
     public async Task<ReportingResult<ResourceUtilizationRow>> GetResourceUtilizationAsync(
-        TenantContext tenant, ReportingQuery query, CancellationToken ct = default)
+        OrgContext tenant, ReportingQuery query, CancellationToken ct = default)
     {
         var (paged, from, to) = ResolveWindow(query);
         var periodHours = (to - from).TotalHours;
@@ -162,7 +162,7 @@ public sealed class ReportingQueryService : IReportingQueryService
     }
 
     public async Task<ReportingResult<AllocationRow>> GetAllocationsAsync(
-        TenantContext tenant, ReportingQuery query, CancellationToken ct = default)
+        OrgContext tenant, ReportingQuery query, CancellationToken ct = default)
     {
         var (paged, from, to) = ResolveWindow(query);
 
@@ -238,7 +238,7 @@ public sealed class ReportingQueryService : IReportingQueryService
     }
 
     public async Task<ReportingResult<RequestThroughputRow>> GetRequestThroughputAsync(
-        TenantContext tenant, ReportingQuery query, CancellationToken ct = default)
+        OrgContext tenant, ReportingQuery query, CancellationToken ct = default)
     {
         var (paged, from, to) = ResolveWindow(query);
 
@@ -306,7 +306,7 @@ public sealed class ReportingQueryService : IReportingQueryService
     }
 
     public async Task<ReportingResult<ConflictRow>> GetConflictsAsync(
-        TenantContext tenant, ReportingQuery query, CancellationToken ct = default)
+        OrgContext tenant, ReportingQuery query, CancellationToken ct = default)
     {
         var (paged, from, to) = ResolveWindow(query);
 
@@ -371,7 +371,7 @@ public sealed class ReportingQueryService : IReportingQueryService
     }
 
     public async Task<ReportingResult<AbsenceRow>> GetAbsencesAsync(
-        TenantContext tenant, ReportingQuery query, bool peopleLevelEnabled,
+        OrgContext tenant, ReportingQuery query, bool peopleLevelEnabled,
         CancellationToken ct = default)
     {
         var (paged, from, to) = ResolveWindow(query);
@@ -435,7 +435,7 @@ public sealed class ReportingQueryService : IReportingQueryService
     }
 
     public async Task<ReportingResult<CapacityVsDemandRow>> GetCapacityVsDemandAsync(
-        TenantContext tenant, ReportingQuery query, CancellationToken ct = default)
+        OrgContext tenant, ReportingQuery query, CancellationToken ct = default)
     {
         var (paged, from, to) = ResolveWindow(query);
 

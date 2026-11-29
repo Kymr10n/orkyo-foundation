@@ -58,11 +58,11 @@ public sealed class InvitationResendServiceTests
         return (service, email, tenantUsers);
     }
 
-    private static TenantContext Tenant(Guid? tenantId = null) => new()
+    private static OrgContext Tenant(Guid? tenantId = null) => new()
     {
-        TenantId = tenantId ?? TestTenantId,
-        TenantSlug = "test",
-        TenantDbConnectionString = "Host=localhost;Database=unused",
+        OrgId = tenantId ?? TestTenantId,
+        OrgSlug = "test",
+        DbConnectionString = "Host=localhost;Database=unused",
         Status = "active",
     };
 
@@ -142,11 +142,11 @@ public sealed class InvitationResendServiceTests
         var (userId, email) = await SeedUserAsync();
         var (service, mail, tenantUsers) = BuildService();
 
-        var first = await service.InviteAsync(Tenant(), TestUserId, email, UserRole.Editor);
-        var second = await service.InviteAsync(Tenant(), TestUserId, email, UserRole.Viewer);
+        var first = await service.InviteAsync(Tenant(), TestUserId, email, TenantRole.Editor);
+        var second = await service.InviteAsync(Tenant(), TestUserId, email, TenantRole.Viewer);
 
         // "Added" is a success and "already a member" is not: the two must be distinguishable.
-        first.Should().Be(new InviteUserResult.AddedDirectly(userId, email, UserRole.Editor));
+        first.Should().Be(new InviteUserResult.AddedDirectly(userId, email, TenantRole.Editor));
         second.Should().BeOfType<InviteUserResult.AlreadyMember>();
         (await ReadMembershipRoleAsync(userId)).Should().Be("editor", "the second invite changes nothing");
         tenantUsers.Verify(t => t.CreateUserStubInTenantDatabaseAsync(
@@ -163,9 +163,9 @@ public sealed class InvitationResendServiceTests
         var (userId, email) = await SeedUserAsync();
         var (service, mail, _) = BuildService();
 
-        var result = await service.InviteAsync(Tenant(), TestUserId, "  " + email.ToUpperInvariant(), UserRole.Viewer);
+        var result = await service.InviteAsync(Tenant(), TestUserId, "  " + email.ToUpperInvariant(), TenantRole.Viewer);
 
-        result.Should().Be(new InviteUserResult.AddedDirectly(userId, email, UserRole.Viewer));
+        result.Should().Be(new InviteUserResult.AddedDirectly(userId, email, TenantRole.Viewer));
         mail.Verify(e => e.SendInvitationEmailAsync(
             It.IsAny<string>(), It.IsAny<string>(), It.IsAny<DateTime>(), It.IsAny<CancellationToken>()), Times.Never);
     }
@@ -175,7 +175,7 @@ public sealed class InvitationResendServiceTests
     {
         var (service, mail, _) = BuildService();
 
-        var result = await service.InviteAsync(Tenant(), TestUserId, $"invitee-{Guid.NewGuid():N}@example.com", UserRole.Viewer);
+        var result = await service.InviteAsync(Tenant(), TestUserId, $"invitee-{Guid.NewGuid():N}@example.com", TenantRole.Viewer);
 
         result.Should().BeOfType<InviteUserResult.Invited>();
         mail.Verify(e => e.SendInvitationEmailAsync(
@@ -237,7 +237,7 @@ public sealed class InvitationResendServiceTests
     private sealed class BarrierConnectionFactory(IDbConnectionFactory inner, Barrier barrier) : IDbConnectionFactory
     {
         public NpgsqlConnection CreateControlPlaneConnection() => inner.CreateControlPlaneConnection();
-        public NpgsqlConnection CreateTenantConnection(TenantContext tenant) => inner.CreateTenantConnection(tenant);
+        public NpgsqlConnection CreateTenantConnection(OrgContext tenant) => inner.CreateTenantConnection(tenant);
         public NpgsqlConnection CreateOrgConnection(OrgContext org) => inner.CreateOrgConnection(org);
 
         public NpgsqlConnection CreateConnectionForDatabase(string dbIdentifier)

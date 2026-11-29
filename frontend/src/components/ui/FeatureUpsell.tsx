@@ -2,14 +2,13 @@ import type { ReactNode } from "react";
 import { Link } from "react-router";
 import { Lock } from "lucide-react";
 import { Button } from "@foundation/src/components/ui/button";
+import { useUpgradeHref } from "@foundation/src/contexts/UpgradeHrefContext";
 
 interface FeatureUpsellProps {
   /** Feature name, e.g. "Reporting API". */
   title: string;
   /** One-line explanation of the feature and which plans include it. */
   description: string;
-  /** When set, renders a CTA linking here (e.g. the plans page). Omit to hide the CTA. */
-  upgradeHref?: string;
   /** CTA label; defaults to "View plans". */
   upgradeLabel?: string;
   /** Optional teaser content shown between the description and the CTA. */
@@ -26,10 +25,11 @@ interface FeatureUpsellProps {
 export function FeatureUpsell({
   title,
   description,
-  upgradeHref,
   upgradeLabel = "View plans",
   children,
 }: FeatureUpsellProps) {
+  // Provided once by TenantApp; undefined in an edition without a plans page.
+  const upgradeHref = useUpgradeHref();
   return (
     <div className="rounded-lg border bg-card p-8 text-center">
       <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-muted">

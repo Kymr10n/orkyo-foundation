@@ -78,7 +78,7 @@ public sealed class PlatformTenantAuditWriter : IPlatformTenantAuditWriter
                 foreach (var kv in metadata) enriched[kv.Key] = kv.Value;
 
             await _tenantUserService.RecordAuditEventAsync(
-                tenant.ToOrgContext(), action, actorUserId: null, targetType, targetId, enriched, ct);
+                tenant, action, actorUserId: null, targetType, targetId, enriched, ct);
         }
         catch (Exception ex)
         {

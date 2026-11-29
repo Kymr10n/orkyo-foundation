@@ -13,7 +13,7 @@ namespace Orkyo.Foundation.Tests.Integration;
 /// <c>DbConnectionFactory</c> (which has SaaS-specific multi-tenant topology logic).
 ///
 /// Mirrors the single-database shape Community uses: tenant connections come from
-/// the <see cref="TenantContext"/>, control-plane and admin connections from the
+/// the <see cref="OrgContext"/>, control-plane and admin connections from the
 /// caller-supplied strings.
 /// </summary>
 public sealed class TestDbConnectionFactory : IDbConnectionFactory
@@ -29,8 +29,8 @@ public sealed class TestDbConnectionFactory : IDbConnectionFactory
 
     public NpgsqlConnection CreateControlPlaneConnection() => new(_controlPlaneConnectionString);
 
-    public NpgsqlConnection CreateTenantConnection(TenantContext tenant) =>
-        new(tenant.TenantDbConnectionString);
+    public NpgsqlConnection CreateTenantConnection(OrgContext tenant) =>
+        new(tenant.DbConnectionString);
 
     public NpgsqlConnection CreateOrgConnection(OrgContext org) =>
         new(org.DbConnectionString);

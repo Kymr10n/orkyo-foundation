@@ -26,7 +26,7 @@ public static class QuotaEndpoints
     }
 
     private static async Task<IResult> GetQuotas(
-        ICurrentTenant currentTenant,
+        OrgContext currentTenant,
         ITenantControlPlaneRepository tenants,
         ISiteRepository siteRepository,
         IResourceRepository resourceRepository,
@@ -35,7 +35,7 @@ public static class QuotaEndpoints
         IFeatureGate featureGate,
         CancellationToken ct)
     {
-        var tenantId = currentTenant.TenantId;
+        var tenantId = currentTenant.OrgId;
 
         // ── Live usage ────────────────────────────────────────────────────────
         var activeSeats = await tenants.CountActiveMembershipsAsync(tenantId, ct);

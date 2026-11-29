@@ -45,14 +45,13 @@ public class AutoScheduleToolsTests
     private AutoScheduleTools CreateTools(
         TenantRole role = TenantRole.Editor, McpSolveThrottle? throttle = null)
     {
-        var tenant = new CurrentTenant();
-        tenant.SetContext(new TenantContext
+        var tenant = new OrgContext
         {
-            TenantId = Guid.NewGuid(),
-            TenantSlug = "acme",
-            TenantDbConnectionString = "Host=localhost;Database=t",
+            OrgId = Guid.NewGuid(),
+            OrgSlug = "acme",
+            DbConnectionString = "Host=localhost;Database=t",
             Status = "active",
-        });
+        };
 
         return new AutoScheduleTools(
             _service.Object, _previewValidator.Object, _applyValidator.Object,

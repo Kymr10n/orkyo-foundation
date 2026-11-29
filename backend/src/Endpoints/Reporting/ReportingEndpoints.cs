@@ -37,18 +37,18 @@ public static class ReportingEndpoints
         {
             var record = ctx.HttpContext.Items[ReportingTokenContextKeys.TokenRecord]
                 as ReportingTokenRecord;
-            var currentTenant = ctx.HttpContext.RequestServices.GetRequiredService<ICurrentTenant>();
+            var currentTenant = ctx.HttpContext.RequestServices.GetRequiredService<IOrgContextAccessor>().Current;
 
-            if (record is null || !currentTenant.HasTenant)
+            if (record is null || currentTenant is null)
                 return ErrorResponses.Unauthorized("invalid_reporting_token");
 
-            if (record.TenantId != currentTenant.TenantId)
+            if (record.TenantId != currentTenant.OrgId)
             {
                 var logger = ctx.HttpContext.RequestServices
                     .GetRequiredService<ILogger<EndpointLoggerCategory>>();
                 logger.LogWarning(
                     "Reporting token tenant mismatch: token={TokenTenant}, request={RequestTenant}",
-                    record.TenantId, currentTenant.TenantId);
+                    record.TenantId, currentTenant.OrgId);
                 return ErrorResponses.Forbidden();
             }
 
@@ -145,69 +145,63 @@ public static class ReportingEndpoints
     private static Task<IResult> GetSpaceUtilization(
         HttpContext ctx,
         IReportingQueryService qs,
-        ICurrentTenant tenant,
-        TenantContext tenantCtx,
+        OrgContext tenant,
         DateTime? from, DateTime? to, DateTime? updatedSince,
         int page = 1, int pageSize = ReportingPageRequest.DefaultPageSize,
         string? sort = null, string? format = null) =>
         Run(ctx, from, to, updatedSince, page, pageSize, sort, format,
             "space-utilization.csv",
-            (q, ct) => qs.GetSpaceUtilizationAsync(tenantCtx, q, ct));
+            (q, ct) => qs.GetSpaceUtilizationAsync(tenant, q, ct));
 
     private static Task<IResult> GetResourceUtilization(
         HttpContext ctx,
         IReportingQueryService qs,
-        ICurrentTenant tenant,
-        TenantContext tenantCtx,
+        OrgContext tenant,
         DateTime? from, DateTime? to, DateTime? updatedSince,
         int page = 1, int pageSize = ReportingPageRequest.DefaultPageSize,
         string? sort = null, string? format = null) =>
         Run(ctx, from, to, updatedSince, page, pageSize, sort, format,
             "resource-utilization.csv",
-            (q, ct) => qs.GetResourceUtilizationAsync(tenantCtx, q, ct));
+            (q, ct) => qs.GetResourceUtilizationAsync(tenant, q, ct));
 
     private static Task<IResult> GetAllocations(
         HttpContext ctx,
         IReportingQueryService qs,
-        ICurrentTenant tenant,
-        TenantContext tenantCtx,
+        OrgContext tenant,
         DateTime? from, DateTime? to, DateTime? updatedSince,
         int page = 1, int pageSize = ReportingPageRequest.DefaultPageSize,
         string? sort = null, string? format = null) =>
         Run(ctx, from, to, updatedSince, page, pageSize, sort, format,
             "allocations.csv",
-            (q, ct) => qs.GetAllocationsAsync(tenantCtx, q, ct));
+            (q, ct) => qs.GetAllocationsAsync(tenant, q, ct));
 
     private static Task<IResult> GetRequestThroughput(
         HttpContext ctx,
         IReportingQueryService qs,
-        ICurrentTenant tenant,
-        TenantContext tenantCtx,
+        OrgContext tenant,
         DateTime? from, DateTime? to,
         int page = 1, int pageSize = ReportingPageRequest.DefaultPageSize,
         string? format = null) =>
         Run(ctx, from, to, null, page, pageSize, null, format,
             "request-throughput.csv",
-            (q, ct) => qs.GetRequestThroughputAsync(tenantCtx, q, ct),
+            (q, ct) => qs.GetRequestThroughputAsync(tenant, q, ct),
             validatePageSize: false);
 
     private static Task<IResult> GetConflicts(
         HttpContext ctx,
         IReportingQueryService qs,
-        ICurrentTenant tenant,
-        TenantContext tenantCtx,
+        OrgContext tenant,
         DateTime? from, DateTime? to,
         int page = 1, int pageSize = ReportingPageRequest.DefaultPageSize,
         string? sort = null, string? format = null) =>
         Run(ctx, from, to, null, page, pageSize, sort, format,
             "conflicts.csv",
-            (q, ct) => qs.GetConflictsAsync(tenantCtx, q, ct));
+            (q, ct) => qs.GetConflictsAsync(tenant, q, ct));
 
     private static Task<IResult> GetAbsences(
         HttpContext ctx,
         IReportingQueryService qs,
-        ICurrentTenant tenant,
-        TenantContext tenantCtx,
+        OrgContext tenant,
         ITenantSettingsRepository settingsRepo,
         DateTime? from, DateTime? to,
         int page = 1, int pageSize = ReportingPageRequest.DefaultPageSize,
@@ -220,20 +214,19 @@ public static class ReportingEndpoints
                 var peopleLevelEnabled = allSettings.TryGetValue(ConfigKeys.ReportingPeopleLevelEnabled, out var v)
                     && string.Equals(v, "true", StringComparison.OrdinalIgnoreCase);
 
-                return await qs.GetAbsencesAsync(tenantCtx, q, peopleLevelEnabled, ct);
+                return await qs.GetAbsencesAsync(tenant, q, peopleLevelEnabled, ct);
             });
 
     private static Task<IResult> GetCapacityVsDemand(
         HttpContext ctx,
         IReportingQueryService qs,
-        ICurrentTenant tenant,
-        TenantContext tenantCtx,
+        OrgContext tenant,
         DateTime? from, DateTime? to,
         int page = 1, int pageSize = ReportingPageRequest.DefaultPageSize,
         string? granularity = "month", string? format = null) =>
         Run(ctx, from, to, null, page, pageSize, null, format,
             "capacity-vs-demand.csv",
-            (q, ct) => qs.GetCapacityVsDemandAsync(tenantCtx, q, ct),
+            (q, ct) => qs.GetCapacityVsDemandAsync(tenant, q, ct),
             adjustQuery: q => q with { Granularity = granularity });
 
     // ── Helpers ──────────────────────────────────────────────────────────────

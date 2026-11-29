@@ -1,16 +1,15 @@
 using Api.Constants;
 using Api.Models;
+using Api.Security;
 
 namespace Api.Helpers;
 
 /// <summary>
 /// Shared utilities for user-related parsing and reader-row mapping.
 ///
-/// Owns the canonical mapping between database string values
-/// (<c>users.status</c>, <c>tenant_memberships.role</c>) and the
-/// <see cref="UserStatus"/> / <see cref="UserRole"/> enums, plus the
-/// projection contract for reader-based user listings (column order +
-/// <see cref="MapUser"/>).
+/// Owns the canonical mapping between <c>users.status</c> and <see cref="UserStatus"/>
+/// (roles go through <see cref="RoleConstants"/>), plus the projection contract for
+/// reader-based user listings (column order + <see cref="MapUser"/>).
 /// </summary>
 public static class UserHelper
 {
@@ -30,29 +29,14 @@ public static class UserHelper
     }
 
     /// <summary>
-    /// Parses database user role string to <see cref="UserRole"/> enum
-    /// (case-insensitive). Throws <see cref="ArgumentException"/> on unknown values.
-    /// </summary>
-    public static UserRole ParseUserRole(string dbRole)
-    {
-        return dbRole.ToLowerInvariant() switch
-        {
-            RoleConstants.Admin => UserRole.Admin,
-            RoleConstants.Editor => UserRole.Editor,
-            RoleConstants.Viewer => UserRole.Viewer,
-            _ => throw new ArgumentException($"Unknown user role: {dbRole}")
-        };
-    }
-
-    /// <summary>
     /// Maps a database reader row to a <see cref="User"/> object. Reads columns by name and
     /// needs every column of <see cref="UserSelectColumns"/>, <c>last_login_at</c> included.
     /// <see cref="User.IsTenantAdmin"/> is computed from
-    /// <c>role == <see cref="UserRole.Admin"/></c>.
+    /// <c>role == <see cref="TenantRole.Admin"/></c>.
     /// </summary>
     public static User MapUser(Npgsql.NpgsqlDataReader reader)
     {
-        var role = ParseUserRole(reader.GetString("role"));
+        var role = RoleConstants.ParseRoleString(reader.GetString("role"));
         return new User
         {
             Id = reader.GetGuid("id"),
@@ -60,7 +44,7 @@ public static class UserHelper
             DisplayName = reader.GetString("display_name"),
             Status = ParseUserStatus(reader.GetString("status")),
             Role = role,
-            IsTenantAdmin = role == UserRole.Admin,
+            IsTenantAdmin = role == TenantRole.Admin,
             CreatedAt = reader.GetDateTime("created_at"),
             UpdatedAt = reader.GetDateTime("updated_at"),
             LastLoginAt = reader.GetNullableDateTime("last_login_at")

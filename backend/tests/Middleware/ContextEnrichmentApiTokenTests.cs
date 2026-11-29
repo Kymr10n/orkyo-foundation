@@ -27,14 +27,13 @@ public class ContextEnrichmentApiTokenTests
     private readonly Mock<ITenantUserService> _mockTenantUserService = new();
     private readonly Mock<IBreakGlassSessionStore> _mockBreakGlass = new();
     private readonly CurrentPrincipal _currentPrincipal = new();
-    private readonly CurrentTenant _currentTenant = new();
     private readonly CurrentAuthorizationContext _currentAuthContext = new();
 
-    private static TenantContext CreateTenantContext(Guid tenantId, string slug = "acme") => new()
+    private static OrgContext CreateTenantContext(Guid tenantId, string slug = "acme") => new()
     {
-        TenantId = tenantId,
-        TenantSlug = slug,
-        TenantDbConnectionString = $"Host=localhost;Database=tenant_{slug}",
+        OrgId = tenantId,
+        OrgSlug = slug,
+        DbConnectionString = $"Host=localhost;Database=tenant_{slug}",
         Status = "active",
     };
 
@@ -48,7 +47,7 @@ public class ContextEnrichmentApiTokenTests
     };
 
     /// <summary>Builds the context an authenticated API-token request arrives in.</summary>
-    private static HttpContext ContextFor(ApiAccessTokenRecord token, TenantContext tenant)
+    private static HttpContext ContextFor(ApiAccessTokenRecord token, OrgContext tenant)
     {
         var context = new DefaultHttpContext
         {
@@ -59,7 +58,7 @@ public class ContextEnrichmentApiTokenTests
                 ClaimTypes.Role)),
         };
         context.Items[ApiAccessTokenContextKeys.TokenRecord] = token;
-        context.Items["TenantContext"] = tenant;
+        context.Items["OrgContext"] = tenant;
         return context;
     }
 
@@ -67,7 +66,7 @@ public class ContextEnrichmentApiTokenTests
 
     private Task InvokeMiddleware(HttpContext context) =>
         new ContextEnrichmentMiddleware(_ => Task.CompletedTask, _mockLogger.Object, _cache).InvokeAsync(
-            context, _currentPrincipal, _currentTenant, _currentAuthContext,
+            context, _currentPrincipal, _currentAuthContext,
             _mockIdentityLinkService.Object, _mockTenantUserService.Object,
             _mockBreakGlass.Object);
 
@@ -205,7 +204,7 @@ public class ContextEnrichmentApiTokenTests
                 ApiAccessTokenContextKeys.TokenIdClaim,
                 ClaimTypes.Role)),
         };
-        context.Items["TenantContext"] = CreateTenantContext(Guid.NewGuid());
+        context.Items["OrgContext"] = CreateTenantContext(Guid.NewGuid());
 
         await InvokeMiddleware(context);
 

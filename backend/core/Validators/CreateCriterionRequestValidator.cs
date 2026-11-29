@@ -20,6 +20,7 @@ public class CreateCriterionRequestValidator : AbstractValidator<CreateCriterion
                 .NotNull().WithMessage("Enum type requires at least one enum value")
                 .NotEmpty().WithMessage("Enum type requires at least one enum value");
             RuleForEach(x => x.EnumValues).NotEmpty().WithMessage("Enum values cannot be empty");
+            RuleFor(x => x.EnumValues!).UniqueEnumValues();
         });
 
         When(x => x.Unit != null, () =>

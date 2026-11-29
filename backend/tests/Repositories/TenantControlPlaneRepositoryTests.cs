@@ -291,7 +291,7 @@ public class TenantControlPlaneRepositoryTests
     // ── GetLeaveLookupAsync (ports the leave-lookup single-round-trip) ───────
 
     [Fact]
-    public async Task GetLeaveLookup_ReturnsOwner_AdminCount_AndRole()
+    public async Task GetLeaveLookup_ReturnsOwner_AndRole()
     {
         var ownerId = await CreateUserAsync();
         var memberId = await CreateUserAsync();
@@ -302,7 +302,6 @@ public class TenantControlPlaneRepositoryTests
         var lookup = await _repo.GetLeaveLookupAsync(tenantId, memberId);
 
         lookup.OwnerUserId.Should().Be(ownerId);
-        lookup.ActiveAdminCount.Should().Be(1);
         lookup.Role.Should().Be("editor");
     }
 
@@ -312,7 +311,6 @@ public class TenantControlPlaneRepositoryTests
         var lookup = await _repo.GetLeaveLookupAsync(Guid.NewGuid(), Guid.NewGuid());
 
         lookup.OwnerUserId.Should().BeNull();
-        lookup.ActiveAdminCount.Should().Be(0);
         lookup.Role.Should().BeNull("no active membership → role null (policy reads this as NotMember)");
     }
 
@@ -325,7 +323,6 @@ public class TenantControlPlaneRepositoryTests
 
         var lookup = await _repo.GetLeaveLookupAsync(tenantId, userId);
 
-        lookup.ActiveAdminCount.Should().Be(0, "only active admin memberships count");
         lookup.Role.Should().BeNull("inactive membership → not a member for leave purposes");
     }
 

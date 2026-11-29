@@ -66,6 +66,7 @@ public sealed class ResourceCompleteReadTests
                     OrgId = Guid.NewGuid(),
                     OrgSlug = "test-tenant",
                     DbConnectionString = _fixture.TestTenantConnectionString,
+                    Status = "active",
                 },
                 _fixture.CreateConnectionFactory(),
                 new AesGcmEncryptionService(RandomNumberGenerator.GetBytes(32)));

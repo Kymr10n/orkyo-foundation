@@ -180,7 +180,6 @@ public sealed class FoundationWebApplicationFactory : IAsyncDisposable
 
         // ── Edition-owned registrations (what a product's Program.cs supplies) ─
         var orgId = TestConstants.TenantId;
-        var tenantId = TestConstants.TenantId;
 
         // Built the way a product's Program.cs builds it, from the configuration above.
         builder.Services.AddSingleton(DeploymentConfig.FromConfiguration(builder.Configuration));
@@ -188,18 +187,12 @@ public sealed class FoundationWebApplicationFactory : IAsyncDisposable
         // transfer gate reads the schema version from them.
         builder.Services.AddFoundationMigrations();
 
-        builder.Services.AddScoped(_ => new TenantContext
-        {
-            TenantId = tenantId,
-            TenantSlug = TestConstants.TenantSlug,
-            TenantDbConnectionString = tenantCs,
-            Status = "active",
-        });
         builder.Services.AddScoped(_ => new OrgContext
         {
             OrgId = orgId,
             OrgSlug = TestConstants.TenantSlug,
             DbConnectionString = tenantCs,
+            Status = "active",
         });
 
         var dbFactory = new TestDbConnectionFactory(controlPlaneCs, controlPlaneCs);
@@ -207,14 +200,8 @@ public sealed class FoundationWebApplicationFactory : IAsyncDisposable
         builder.Services.AddSingleton<IOrgDbConnectionFactory>(dbFactory);
 
         // The platform audit writer resolves the target tenant's DB via ITenantResolver. Tests run a
-        // single tenant, so a stub that returns the ambient TenantContext for any slug is sufficient.
-        builder.Services.AddScoped<ITenantResolver>(sp => new TestTenantResolver(sp.GetRequiredService<TenantContext>()));
-        builder.Services.AddScoped<Api.Security.Quotas.IQuotaEnforcer, Api.Security.Quotas.NoOpQuotaEnforcer>();
-        builder.Services.AddScoped<ITenantMembershipQuery, ControlPlaneTenantMembershipQuery>();
-        builder.Services.AddScoped<IAdminAuditService, AdminAuditService>();
-        // Break-glass is a multi-tenant concept; the single-tenant null object is what
-        // Community registers, and it is exactly the no-session behaviour these tests expect.
-        builder.Services.AddSingleton<IBreakGlassSessionStore, NullBreakGlassSessionStore>();
+        // single tenant, so a stub that returns the ambient OrgContext for any slug is sufficient.
+        builder.Services.AddScoped<ITenantResolver>(sp => new TestTenantResolver(sp.GetRequiredService<OrgContext>()));
         builder.Services.AddScoped<UserLifecycleService>();
 
         // Editions set this in their own composition root, so the test host keeps the
@@ -314,18 +301,14 @@ public sealed class FoundationWebApplicationFactory : IAsyncDisposable
         //
         // Reporting tokens (orkyo_rpt_*) are authenticated by ReportingTokenAuthHandler
         // during UseAuthorization(), NOT UseAuthentication(). That means context.User is
-        // not yet authenticated when this middleware runs. Pre-populate the TenantContext
-        // for those requests so the endpoint filter's HasTenant check passes.
+        // not yet authenticated when this middleware runs. Pre-populate the OrgContext item
+        // for those requests so the endpoint filter's tenant check passes.
         app.Use(async (context, next) =>
         {
             var isReportingToken = context.Request.Headers.Authorization
                 .FirstOrDefault()?.StartsWith("Bearer orkyo_rpt_") == true;
             if (isReportingToken && context.Request.Headers.ContainsKey(HeaderConstants.TenantSlug))
             {
-                var tenantCtx = context.RequestServices.GetRequiredService<TenantContext>();
-                var tenant = context.RequestServices.GetRequiredService<CurrentTenant>();
-                tenant.SetContext(tenantCtx);
-                context.Items["TenantContext"] = tenantCtx;
                 context.Items["OrgContext"] = context.RequestServices.GetRequiredService<OrgContext>();
                 await next(context);
                 return;
@@ -385,13 +368,8 @@ public sealed class FoundationWebApplicationFactory : IAsyncDisposable
                     return;
                 }
 
-                var tenantCtx = context.RequestServices.GetRequiredService<TenantContext>();
-                var tenant = context.RequestServices.GetRequiredService<CurrentTenant>();
-                tenant.SetContext(tenantCtx);
-
-                // Populate HttpContext.Items so endpoints using GetTenantContext() / GetOrgContext()
-                // extension methods find the context they need.
-                context.Items["TenantContext"] = tenantCtx;
+                // Populate HttpContext.Items so endpoints using GetOrgContext() and the
+                // IOrgContextAccessor find the context they need.
                 context.Items["OrgContext"] = context.RequestServices.GetRequiredService<OrgContext>();
 
                 // Honour the role claim from the test token so tests can exercise
@@ -422,10 +400,8 @@ public sealed class FoundationWebApplicationFactory : IAsyncDisposable
         {
             if (context.Items[ApiAccessTokenContextKeys.TokenRecord] is ApiAccessTokenRecord token)
             {
-                var tenantCtx = context.RequestServices.GetRequiredService<TenantContext>();
-                context.RequestServices.GetRequiredService<CurrentTenant>().SetContext(tenantCtx);
-                context.Items["TenantContext"] = tenantCtx;
-                context.Items["OrgContext"] = context.RequestServices.GetRequiredService<OrgContext>();
+                var tenantCtx = context.RequestServices.GetRequiredService<OrgContext>();
+                context.Items["OrgContext"] = tenantCtx;
 
                 context.RequestServices.GetRequiredService<CurrentPrincipal>().SetContext(new PrincipalContext
                 {
@@ -438,9 +414,9 @@ public sealed class FoundationWebApplicationFactory : IAsyncDisposable
                 context.RequestServices.GetRequiredService<CurrentAuthorizationContext>().SetContext(
                     new AuthorizationContext
                     {
-                        TenantId = tenantCtx.TenantId,
-                        TenantSlug = tenantCtx.TenantSlug,
-                        Role = token.TenantId == tenantCtx.TenantId
+                        TenantId = tenantCtx.OrgId,
+                        TenantSlug = tenantCtx.OrgSlug,
+                        Role = token.TenantId == tenantCtx.OrgId
                             ? token.EffectiveRole
                             : TenantRole.None,
                     });
@@ -462,11 +438,11 @@ public sealed class FoundationWebApplicationFactory : IAsyncDisposable
     // ── Test tenant resolver (single test tenant) ─────────────────────────────
     private sealed class TestTenantResolver : ITenantResolver
     {
-        private readonly TenantContext _tenant;
-        public TestTenantResolver(TenantContext tenant) => _tenant = tenant;
+        private readonly OrgContext _tenant;
+        public TestTenantResolver(OrgContext tenant) => _tenant = tenant;
 
-        public Task<TenantContext?> ResolveTenantAsync(string? subdomain, string? tenantHeader, CancellationToken ct = default)
-            => Task.FromResult<TenantContext?>(_tenant);
+        public Task<OrgContext?> ResolveTenantAsync(string? subdomain, string? tenantHeader, CancellationToken ct = default)
+            => Task.FromResult<OrgContext?>(_tenant);
 
         public void InvalidateCache(string slug) { }
     }

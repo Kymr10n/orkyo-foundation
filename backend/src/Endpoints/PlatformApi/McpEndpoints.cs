@@ -3,6 +3,7 @@ using Api.Helpers;
 using Api.Middleware;
 using Api.PlatformApi.Auth;
 using Api.Security;
+using Api.Services;
 using Api.Services.PlatformApi;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
@@ -47,18 +48,18 @@ public static class McpEndpoints
         {
             var record = ctx.HttpContext.Items[ApiAccessTokenContextKeys.TokenRecord]
                 as ApiAccessTokenRecord;
-            var currentTenant = ctx.HttpContext.RequestServices.GetRequiredService<ICurrentTenant>();
+            var currentTenant = ctx.HttpContext.RequestServices.GetRequiredService<IOrgContextAccessor>().Current;
 
-            if (record is null || !currentTenant.HasTenant)
+            if (record is null || currentTenant is null)
                 return ErrorResponses.Unauthorized("invalid_api_token");
 
-            if (record.TenantId != currentTenant.TenantId)
+            if (record.TenantId != currentTenant.OrgId)
             {
                 var logger = ctx.HttpContext.RequestServices
                     .GetRequiredService<ILogger<EndpointLoggerCategory>>();
                 logger.LogWarning(
                     "API token tenant mismatch: token={TokenTenant}, request={RequestTenant}",
-                    record.TenantId, currentTenant.TenantId);
+                    record.TenantId, currentTenant.OrgId);
                 return ErrorResponses.Forbidden();
             }
 

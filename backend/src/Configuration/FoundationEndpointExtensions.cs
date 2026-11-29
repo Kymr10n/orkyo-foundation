@@ -17,6 +17,8 @@ public static class FoundationEndpointExtensions
     /// </summary>
     public static WebApplication MapFoundationEndpoints(this WebApplication app)
     {
+        ProductSeams.Require(app.Services);
+
         // Auth / BFF
         app.MapBffAuthEndpoints();
         app.MapSessionEndpoints();

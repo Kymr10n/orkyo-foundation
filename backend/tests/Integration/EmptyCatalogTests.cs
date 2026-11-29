@@ -31,6 +31,7 @@ public sealed class EmptyCatalogTests
         OrgId = Guid.NewGuid(),
         OrgSlug = "test-tenant",
         DbConnectionString = _fixture.TestTenantConnectionString,
+        Status = "active",
     };
 
     /// <summary>Runs <paramref name="body"/> with every placeable type deactivated.</summary>

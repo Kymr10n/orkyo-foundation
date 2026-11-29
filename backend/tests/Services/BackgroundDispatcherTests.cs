@@ -1,4 +1,4 @@
-using Api.Security;
+using Api.Configuration;
 using Api.Services;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -12,30 +12,30 @@ namespace Orkyo.Foundation.Tests.Services;
 /// </summary>
 public class BackgroundDispatcherTests
 {
-    private static readonly TenantContext Tenant = new()
+    private static readonly OrgContext Tenant = new()
     {
-        TenantId = Guid.NewGuid(),
-        TenantSlug = "acme",
-        TenantDbConnectionString = "Host=localhost;Database=acme",
+        OrgId = Guid.NewGuid(),
+        OrgSlug = "acme",
+        DbConnectionString = "Host=localhost;Database=acme",
         Status = "active",
     };
 
     /// <summary>A scoped service that records what it saw when the work ran.</summary>
-    private sealed class Probe(ICurrentTenant tenant) : IDisposable
+    private sealed class Probe(IOrgContextAccessor tenant) : IDisposable
     {
         public bool Disposed { get; private set; }
-        public Guid SeenTenant => tenant.TenantId;
+        public Guid SeenTenant => tenant.Current?.OrgId ?? Guid.Empty;
         public void Dispose() => Disposed = true;
     }
 
     private static ServiceProvider Services()
     {
         var services = new ServiceCollection();
-        services.AddScoped<CurrentTenant>();
-        services.AddScoped<ICurrentTenant>(sp => sp.GetRequiredService<CurrentTenant>());
+        // No HttpContext in these scopes: the accessor reads the scope's OrgContextHolder.
+        services.AddOrgContextFromHttpContext();
         services.AddScoped<Probe>();
         services.AddScoped<IBackgroundDispatcher>(sp => new BackgroundDispatcher(
-            sp.GetRequiredService<IServiceScopeFactory>(), sp.GetRequiredService<CurrentTenant>(),
+            sp.GetRequiredService<IServiceScopeFactory>(), sp.GetRequiredService<IOrgContextAccessor>(),
             NullLogger<BackgroundDispatcher>.Instance));
         return services.BuildServiceProvider();
     }
@@ -49,7 +49,7 @@ public class BackgroundDispatcherTests
         var release = new TaskCompletionSource();
 
         var request = root.CreateScope();
-        request.ServiceProvider.GetRequiredService<CurrentTenant>().SetContext(Tenant);
+        request.ServiceProvider.GetRequiredService<OrgContextHolder>().Set(Tenant);
         request.ServiceProvider.GetRequiredService<IBackgroundDispatcher>().Dispatch<Probe>("probe", async (probe, ct) =>
         {
             await release.Task; // runs only after the request scope is gone
@@ -59,7 +59,7 @@ public class BackgroundDispatcherTests
         release.SetResult();
 
         var seen = await ran.Task.WaitAsync(TimeSpan.FromSeconds(10));
-        seen.Tenant.Should().Be(Tenant.TenantId);
+        seen.Tenant.Should().Be(Tenant.OrgId);
         seen.Disposed.Should().BeFalse("the work gets its own scope, not the disposed request's");
         seen.Cancellable.Should().BeFalse("a client disconnect must not cancel an audit row");
     }

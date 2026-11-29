@@ -165,6 +165,7 @@ public class SettingsCacheInvalidationTests
             OrgId = Guid.NewGuid(),
             OrgSlug = "t",
             DbConnectionString = "Host=unused",
+            Status = "active",
         };
     }
 

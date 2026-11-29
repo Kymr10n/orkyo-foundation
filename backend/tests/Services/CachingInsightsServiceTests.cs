@@ -58,7 +58,7 @@ public class CachingInsightsServiceTests
     private CachingInsightsService Wrap(IInsightsService inner, Guid orgId) =>
         new(inner, Org(orgId), _cache);
 
-    private static OrgContext Org(Guid id) => new() { OrgId = id, OrgSlug = "t", DbConnectionString = "x" };
+    private static OrgContext Org(Guid id) => new() { OrgId = id, OrgSlug = "t", DbConnectionString = "x", Status = "active" };
 
     private static InsightsFilter Filter(DateTime from) => new() { From = from, To = from.AddDays(1) };
 
