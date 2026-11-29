@@ -28,8 +28,6 @@ import { errorMessage } from '@foundation/src/hooks/mutation-utils';
 interface SpreadsheetImportWizardProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  /** Where the upsell's CTA points when the tenant's plan lacks the feature. */
-  upgradeHref?: string;
 }
 
 type Step =
@@ -56,7 +54,6 @@ type Step =
 export function SpreadsheetImportWizard({
   open,
   onOpenChange,
-  upgradeHref,
 }: SpreadsheetImportWizardProps) {
   // The template's Workstations sheet becomes resources of the tenant's placeable type —
   // `space` where it still exists (the template's historical meaning), else whatever placeable
@@ -144,7 +141,6 @@ export function SpreadsheetImportWizard({
           <FeatureUpsell
             title="Data import"
             description="Importing data from files is available on paid plans."
-            upgradeHref={upgradeHref}
           />
         ) : step.kind === 'pick' ? (
           <>

@@ -26,12 +26,7 @@ import { ROUTE_HOME } from "@foundation/src/constants/auth";
 import { ResourceStatusSheet } from "@foundation/src/components/resources/ResourceStatusSheet";
 import { GlobalScanFlow } from "@foundation/src/components/scan/GlobalScanFlow";
 
-interface AppLayoutProps {
-  /** Edition-supplied plans-page href for the tier-gated upsells (calendar subscription, data export / import). */
-  upgradeHref?: string;
-}
-
-export function AppLayout({ upgradeHref }: AppLayoutProps = {}) {
+export function AppLayout() {
   const selectedSiteId = useSiteStore((state) => state.selectedSiteId);
   const setSelectedSiteId = useSiteStore((state) => state.setSelectedSiteId);
   const isCommandPaletteOpen = useUiActionsStore((s) => s.commandPaletteOpen);
@@ -148,7 +143,6 @@ export function AppLayout({ upgradeHref }: AppLayoutProps = {}) {
     <div className="h-screen flex flex-col">
       <TopBar
         onOpenMobileNav={isPhone ? () => setIsMobileNavOpen(true) : undefined}
-        upgradeHref={upgradeHref}
       />
       <div className="flex-1 flex overflow-hidden">
         {isPhone ? (

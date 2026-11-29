@@ -34,13 +34,8 @@ function PowerBiQuickStart() {
   );
 }
 
-interface ReportingApiSettingsProps {
-  /** When set, the locked state shows a CTA linking here (e.g. the plans page). */
-  upgradeHref?: string;
-}
-
 /** Read-only reporting tokens for BI tools. The shared token screen with this class's copy. */
-export function ReportingApiSettings({ upgradeHref }: ReportingApiSettingsProps = {}) {
+export function ReportingApiSettings() {
   // Paid-tier gate: reporting API keys require API access (Professional+).
   const apiAccessAllowed = useFeatureEnabled(FeatureKeys.ApiAccess);
   const tokens = useReportingTokens(apiAccessAllowed);
@@ -49,7 +44,6 @@ export function ReportingApiSettings({ upgradeHref }: ReportingApiSettingsProps 
 
   return (
     <TokenSettingsPage
-      upgradeHref={upgradeHref}
       apiAccessAllowed={apiAccessAllowed}
       tokens={tokens}
       title="Reporting API"

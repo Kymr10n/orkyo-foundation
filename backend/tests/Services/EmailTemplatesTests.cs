@@ -260,7 +260,6 @@ public class EmailTemplatesTests
             EmailTemplates.GetOwnershipTransferredEmail("Tenant", hostile).htmlBody,
             EmailTemplates.GetEmailChangedEmail("Alex", hostile).htmlBody,
             EmailTemplates.GetAnnouncementEmail(hostile, hostile, false, "https://x/unsub").htmlBody,
-            EmailTemplates.GetDesignPartnerConfirmationEmail(hostile).htmlBody,
         };
 
         foreach (var html in samples)
@@ -320,15 +319,5 @@ public class EmailTemplatesTests
         html.Should().Contain("<!DOCTYPE html>").And.Contain("Hello,").And.Contain("reply to this email");
         text.Should().Contain("We received your message")
             .And.Contain("If you did not send a message through our contact form");
-    }
-
-    [Fact]
-    public void GetDesignPartnerConfirmationEmail_IsBrandedAndPersonalized()
-    {
-        var (subject, html, text) = EmailTemplates.GetDesignPartnerConfirmationEmail("Dana");
-
-        subject.Should().Contain("Design Partner application was received");
-        html.Should().Contain("Hi Dana,").And.Contain("<!DOCTYPE html>");
-        text.Should().Contain("Design Partner Program");
     }
 }

@@ -96,11 +96,11 @@ public class SingleTenantDbConnectionFactoryTests
     public void CreateTenantConnection_ReturnsNpgsqlConnection()
     {
         var factory = new SingleTenantDbConnectionFactory(ValidCs);
-        var tenant = new TenantContext
+        var tenant = new OrgContext
         {
-            TenantId = Guid.NewGuid(),
-            TenantSlug = "community",
-            TenantDbConnectionString = ValidCs,
+            OrgId = Guid.NewGuid(),
+            OrgSlug = "community",
+            DbConnectionString = ValidCs,
             Status = "active"
         };
 
@@ -117,7 +117,8 @@ public class SingleTenantDbConnectionFactoryTests
         {
             OrgId = Guid.NewGuid(),
             OrgSlug = "community",
-            DbConnectionString = ValidCs
+            DbConnectionString = ValidCs,
+            Status = "active",
         };
 
         using var connection = factory.CreateOrgConnection(org);

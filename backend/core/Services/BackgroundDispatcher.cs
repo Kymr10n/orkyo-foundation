@@ -1,4 +1,3 @@
-using Api.Security;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Api.Services;
@@ -25,13 +24,13 @@ public interface IBackgroundDispatcher
 
 public sealed class BackgroundDispatcher(
     IServiceScopeFactory scopeFactory,
-    CurrentTenant currentTenant,
+    IOrgContextAccessor orgContext,
     ILogger<BackgroundDispatcher> logger) : IBackgroundDispatcher
 {
     public void Dispatch<TService>(string what, Func<TService, CancellationToken, Task> work) where TService : notnull
     {
         // Read now: by the time the work runs, the scope that holds the tenant may be gone.
-        var tenant = currentTenant.GetTenantContext();
+        var tenant = orgContext.Current;
 
         // No request state flows into the work: it must not see the request's HttpContext,
         // which the server recycles once the response completes.
@@ -41,13 +40,12 @@ public sealed class BackgroundDispatcher(
 
     /// <summary>The work itself; separate so tests can await it.</summary>
     internal async Task RunAsync<TService>(
-        TenantContext? tenant, string what, Func<TService, CancellationToken, Task> work) where TService : notnull
+        OrgContext? tenant, string what, Func<TService, CancellationToken, Task> work) where TService : notnull
     {
         try
         {
             await using var scope = scopeFactory.CreateAsyncScope();
-            if (tenant is not null)
-                scope.ServiceProvider.GetRequiredService<CurrentTenant>().SetContext(tenant);
+            scope.ServiceProvider.GetRequiredService<OrgContextHolder>().Set(tenant);
             await work(scope.ServiceProvider.GetRequiredService<TService>(), CancellationToken.None);
         }
         catch (Exception ex)

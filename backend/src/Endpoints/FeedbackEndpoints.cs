@@ -25,7 +25,7 @@ public static class FeedbackEndpoints
             IValidator<CreateFeedbackRequest> validator,
             HttpContext ctx,
             ICurrentPrincipal currentPrincipal,
-            ICurrentTenant currentTenant,
+            OrgContext currentTenant,
             IFeedbackRepository repository,
             IEmailService emailService,
             IConfiguration configuration,
@@ -39,7 +39,7 @@ public static class FeedbackEndpoints
                 var feedback = await repository.CreateAsync(request, userId, userAgent, ct);
                 logger.LogInformation("Feedback submitted: {Id} - {Type}: {Title}", feedback.Id, feedback.FeedbackType, feedback.Title);
 
-                await NotifyAsync(request, currentPrincipal.Email, currentTenant.TenantSlug, userAgent,
+                await NotifyAsync(request, currentPrincipal.Email, currentTenant.OrgSlug, userAgent,
                     emailService, configuration, logger);
 
                 return Results.Created($"/api/feedback/{feedback.Id}", feedback);

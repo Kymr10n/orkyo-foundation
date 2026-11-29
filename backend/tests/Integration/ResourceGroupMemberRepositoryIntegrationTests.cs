@@ -82,6 +82,7 @@ public sealed class ResourceGroupMemberRepositoryIntegrationTests
             OrgId = Guid.NewGuid(),
             OrgSlug = "test-tenant",
             DbConnectionString = _fixture.TestTenantConnectionString,
+            Status = "active",
         };
         return (
             new ResourceGroupMemberRepository(org, factory),

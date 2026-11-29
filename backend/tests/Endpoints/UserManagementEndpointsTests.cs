@@ -5,6 +5,7 @@ using System.Text.Json.Serialization;
 using Api.Configuration;
 using Api.Constants;
 using Api.Endpoints;
+using Api.Helpers;
 using Api.Models;
 using Api.Security;
 using Api.Services;
@@ -126,13 +127,13 @@ public class UserManagementEndpointsTests
     public async Task InviteUser_AlreadyMember_Returns409()
     {
         var invitations = _factory.Services.GetRequiredService<Mock<IInvitationService>>();
-        invitations.Setup(i => i.InviteAsync(It.IsAny<TenantContext>(), It.IsAny<Guid>(), "member@test.com",
-                It.IsAny<UserRole>(), It.IsAny<CancellationToken>()))
+        invitations.Setup(i => i.InviteAsync(It.IsAny<OrgContext>(), It.IsAny<Guid>(), "member@test.com",
+                It.IsAny<TenantRole>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new InviteUserResult.AlreadyMember());
         try
         {
             var response = await _client.PostAsJsonAsync(
-                "/api/users/invite", new InviteUserRequest("member@test.com", UserRole.Editor), _jsonOptions);
+                "/api/users/invite", new InviteUserRequest("member@test.com", TenantRole.Editor), _jsonOptions);
 
             Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
         }
@@ -147,13 +148,13 @@ public class UserManagementEndpointsTests
     {
         var userId = Guid.NewGuid();
         var invitations = _factory.Services.GetRequiredService<Mock<IInvitationService>>();
-        invitations.Setup(i => i.InviteAsync(It.IsAny<TenantContext>(), It.IsAny<Guid>(), "existing@test.com",
-                It.IsAny<UserRole>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new InviteUserResult.AddedDirectly(userId, "existing@test.com", UserRole.Editor));
+        invitations.Setup(i => i.InviteAsync(It.IsAny<OrgContext>(), It.IsAny<Guid>(), "existing@test.com",
+                It.IsAny<TenantRole>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new InviteUserResult.AddedDirectly(userId, "existing@test.com", TenantRole.Editor));
         try
         {
             var response = await _client.PostAsJsonAsync(
-                "/api/users/invite", new InviteUserRequest("existing@test.com", UserRole.Editor), _jsonOptions);
+                "/api/users/invite", new InviteUserRequest("existing@test.com", TenantRole.Editor), _jsonOptions);
 
             // Adding an existing account is a success, not "already exists".
             Assert.Equal(HttpStatusCode.OK, response.StatusCode);
@@ -224,7 +225,7 @@ public class UserManagementEndpointsTests
         var invitationId = Guid.NewGuid();
         var invitations = _factory.Services.GetRequiredService<Mock<IInvitationService>>();
         invitations.Setup(i => i.RevokeInvitationAsync(
-                It.IsAny<TenantContext>(), invitationId, It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
+                It.IsAny<OrgContext>(), invitationId, It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(true);
         try
         {
@@ -257,7 +258,7 @@ public class UserManagementEndpointsTests
         var invitationId = Guid.NewGuid();
         var invitations = _factory.Services.GetRequiredService<Mock<IInvitationService>>();
         invitations.Setup(i => i.ResendInvitationAsync(
-                It.IsAny<TenantContext>(), invitationId, It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
+                It.IsAny<OrgContext>(), invitationId, It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(true);
         try
         {
@@ -294,12 +295,13 @@ public class UserManagementEndpointsTests
     }
 
     [Fact]
-    public async Task DeleteUser_WhenTargetIsLastAdmin_Returns400()
+    public async Task DeleteUser_WhenTargetIsLastAdmin_Returns409()
     {
         // Regression: the service correctly raises the last-admin constraint but the endpoint
-        // was propagating it as an unhandled InvalidOperationException (500). Must return 400.
+        // was propagating it as an unhandled InvalidOperationException (500). It is a 409, the
+        // one contract every last-admin refusal shares.
         // Setup: seed a second admin, purge all OTHER admin memberships in the tenant so the
-        // seeded second admin is the sole active admin, then try to delete them → 400.
+        // seeded second admin is the sole active admin, then try to delete them → 409.
         var targetAdminId = await SeedSecondTenantMemberAsync(role: RoleConstants.Admin);
         var testUserId = TestConstants.UserId;
 
@@ -339,7 +341,7 @@ public class UserManagementEndpointsTests
             await cleanup.ExecuteNonQueryAsync();
         }
 
-        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
         var body = await response.Content.ReadAsStringAsync();
         Assert.Contains("last admin", body, StringComparison.OrdinalIgnoreCase);
     }
@@ -352,7 +354,7 @@ public class UserManagementEndpointsTests
         var targetId = await SeedSecondTenantMemberAsync(role: RoleConstants.Viewer);
 
         var response = await _client.PatchAsJsonAsync(
-            $"/api/users/{targetId}/role", new UpdateUserRoleRequest(UserRole.Editor), _jsonOptions);
+            $"/api/users/{targetId}/role", new UpdateUserRoleRequest(TenantRole.Editor), _jsonOptions);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
 
@@ -376,7 +378,7 @@ public class UserManagementEndpointsTests
         cache.Set(key, TenantRole.Editor, TimeSpan.FromMinutes(5));
 
         var response = await _client.PatchAsJsonAsync(
-            $"/api/users/{targetId}/role", new UpdateUserRoleRequest(UserRole.Viewer), _jsonOptions);
+            $"/api/users/{targetId}/role", new UpdateUserRoleRequest(TenantRole.Viewer), _jsonOptions);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.False(cache.TryGet<TenantRole>(key, out _));
@@ -401,7 +403,7 @@ public class UserManagementEndpointsTests
     {
         // Not a validation refusal and not a last-admin refusal: the service reports no
         // such membership, and NotFoundException is what the handler turns that into.
-        var request = new UpdateUserRoleRequest(UserRole.Editor);
+        var request = new UpdateUserRoleRequest(TenantRole.Editor);
 
         var response = await _client.PatchAsJsonAsync(
             $"/api/users/{Guid.NewGuid()}/role", request, _jsonOptions);
@@ -410,10 +412,11 @@ public class UserManagementEndpointsTests
     }
 
     [Fact]
-    public async Task UpdateUserRole_WhenTargetIsLastAdmin_Returns400()
+    public async Task UpdateUserRole_WhenTargetIsLastAdmin_Returns409()
     {
         // Regression: demoting the sole active admin surfaced as 500.
-        // Same isolated setup: make the seeded admin the ONLY admin, attempt demotion → 400.
+        // Same isolated setup: make the seeded admin the ONLY admin, attempt demotion → 409,
+        // the one contract every last-admin refusal (demote, remove, leave) shares.
         var targetAdminId = await SeedSecondTenantMemberAsync(role: RoleConstants.Admin);
         var testUserId = TestConstants.UserId;
 
@@ -430,7 +433,7 @@ public class UserManagementEndpointsTests
         HttpResponseMessage response;
         try
         {
-            var request = new UpdateUserRoleRequest(UserRole.Editor);
+            var request = new UpdateUserRoleRequest(TenantRole.Editor);
             response = await _client.PatchAsJsonAsync(
                 $"/api/users/{targetAdminId}/role", request, _jsonOptions);
         }
@@ -452,7 +455,7 @@ public class UserManagementEndpointsTests
             await cleanup.ExecuteNonQueryAsync();
         }
 
-        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
         var body = await response.Content.ReadAsStringAsync();
         Assert.Contains("last admin", body, StringComparison.OrdinalIgnoreCase);
     }
@@ -468,11 +471,11 @@ public class UserManagementEndpointsTests
         // proceeds; the guarded single statement waits for the lock and then refuses.
         var targetAdminId = await SeedSecondTenantMemberAsync(role: RoleConstants.Admin);
         var testUserId = TestConstants.UserId;
-        var org = new OrgContext { OrgId = TestTenantId, OrgSlug = TestConstants.TenantSlug, DbConnectionString = _tenantConnString };
+        var org = new OrgContext { OrgId = TestTenantId, OrgSlug = TestConstants.TenantSlug, DbConnectionString = _tenantConnString, Status = "active" };
 
         await using var conn = new NpgsqlConnection(_connString);
         await conn.OpenAsync();
-        Result result;
+        Exception? refusal;
         string? targetRole;
         try
         {
@@ -485,10 +488,10 @@ public class UserManagementEndpointsTests
                 var service = scope.ServiceProvider.GetRequiredService<IUserManagementService>();
                 var call = remove
                     ? service.DeleteUserAsync(org, targetAdminId, testUserId)
-                    : service.UpdateUserRoleAsync(org, targetAdminId, UserRole.Editor, testUserId);
+                    : service.UpdateUserRoleAsync(org, targetAdminId, TenantRole.Editor, testUserId);
                 await demoteOthers.WaitUntilBlockedAsync(call);
                 await demoteOthers.CommitAsync();
-                result = await call;
+                refusal = await Record.ExceptionAsync(() => call);
             }
 
             await using var read = new NpgsqlCommand(
@@ -512,8 +515,8 @@ public class UserManagementEndpointsTests
             await cleanup.ExecuteNonQueryAsync();
         }
 
-        Assert.False(result.Success);
-        Assert.Contains("last admin", result.Error, StringComparison.OrdinalIgnoreCase);
+        var conflict = Assert.IsType<ConflictException>(refusal);
+        Assert.Contains("last admin", conflict.Message, StringComparison.OrdinalIgnoreCase);
         Assert.Equal(RoleConstants.Admin, targetRole);
     }
 
@@ -591,7 +594,7 @@ public class UserManagementEndpointsTests
     public async Task UpdateUserRole_ForYourself_Returns400AndKeepsTheRole()
     {
         var response = await _client.PatchAsJsonAsync(
-            $"/api/users/{TestConstants.UserId}/role", new UpdateUserRoleRequest(UserRole.Viewer), _jsonOptions);
+            $"/api/users/{TestConstants.UserId}/role", new UpdateUserRoleRequest(TenantRole.Viewer), _jsonOptions);
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         Assert.Equal(RoleConstants.Admin, await RoleOfAsync(TestConstants.UserId));

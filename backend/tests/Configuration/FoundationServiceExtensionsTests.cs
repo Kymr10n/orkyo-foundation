@@ -3,6 +3,7 @@ using Api.Integrations.Keycloak;
 using Api.Repositories;
 using Api.Security;
 using Api.Security.Challenge;
+using Api.Security.Quotas;
 using Api.Services;
 using Api.Services.AutoSchedule;
 using Api.Services.Reporting;
@@ -82,7 +83,6 @@ public class FoundationServiceExtensionsTests
 
     [Theory]
     [InlineData(typeof(CurrentPrincipal), typeof(CurrentPrincipal))]
-    [InlineData(typeof(CurrentTenant), typeof(CurrentTenant))]
     [InlineData(typeof(IResourceRepository), typeof(ResourceRepository))]
     [InlineData(typeof(ISiteRepository), typeof(SiteRepository))]
     [InlineData(typeof(IRequestRepository), typeof(RequestRepository))]
@@ -97,6 +97,9 @@ public class FoundationServiceExtensionsTests
     [InlineData(typeof(IReportingTokenService), typeof(ReportingTokenService))]
     [InlineData(typeof(IReportingQueryService), typeof(ReportingQueryService))]
     [InlineData(typeof(IAutoScheduleService), typeof(AutoScheduleService))]
+    [InlineData(typeof(IQuotaEnforcer), typeof(NoOpQuotaEnforcer))]
+    [InlineData(typeof(IAdminAuditService), typeof(AdminAuditService))]
+    [InlineData(typeof(ITenantMembershipQuery), typeof(ControlPlaneTenantMembershipQuery))]
     public void AddFoundationServices_RegistersTheScopedService(Type service, Type implementation)
     {
         var (services, _) = BuildServices();
@@ -104,6 +107,27 @@ public class FoundationServiceExtensionsTests
             sd.ServiceType == service &&
             sd.ImplementationType == implementation &&
             sd.Lifetime == ServiceLifetime.Scoped);
+    }
+
+    [Fact]
+    public void AddFoundationServices_RegistersTheNullBreakGlassStoreAsSingleton()
+    {
+        var (services, _) = BuildServices();
+        services.Should().ContainSingle(sd => sd.ServiceType == typeof(IBreakGlassSessionStore))
+            .Which.Should().Match<ServiceDescriptor>(sd =>
+                sd.ImplementationType == typeof(NullBreakGlassSessionStore) && sd.Lifetime == ServiceLifetime.Singleton);
+    }
+
+    [Fact]
+    public void AddFoundationServices_EditionDefaults_YieldToAProductRegistration()
+    {
+        // SaaS registers its tier-aware enforcer after AddFoundationServices; the container
+        // resolves the last descriptor, so the default must not shadow it.
+        var (services, _) = BuildServices();
+        services.AddScoped<IQuotaEnforcer>(_ => Mock.Of<IQuotaEnforcer>());
+
+        services.Last(sd => sd.ServiceType == typeof(IQuotaEnforcer)).ImplementationType.Should().BeNull("the override is a factory registration");
+        services.Count(sd => sd.ServiceType == typeof(IQuotaEnforcer)).Should().Be(2);
     }
 
     [Fact]

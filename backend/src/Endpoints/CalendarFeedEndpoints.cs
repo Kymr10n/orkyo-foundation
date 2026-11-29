@@ -27,20 +27,20 @@ public static class CalendarFeedEndpoints
     /// SaaS, which carries no slug for <c>SubdomainResolutionStrategy</c> to resolve — a feed
     /// addressed there is unreachable. Community leaves BaseDomain unset and falls back to it.
     /// </summary>
-    private static string TenantOrigin(IConfiguration configuration, ICurrentTenant currentTenant) =>
+    private static string TenantOrigin(IConfiguration configuration, OrgContext currentTenant) =>
         TenantHostnamePolicy.BuildOrigin(
             configuration.GetRequired(ConfigKeys.AppBaseUrl),
             configuration[ConfigKeys.TenantResolutionBaseDomain],
             configuration[ConfigKeys.TenantResolutionSubdomainPrefix],
-            currentTenant.TenantSlug);
+            currentTenant.OrgSlug);
 
     /// <summary>The same host as <see cref="TenantOrigin"/>, for the <c>.ics</c> PRODID.</summary>
-    private static string TenantHost(IConfiguration configuration, ICurrentTenant currentTenant) =>
+    private static string TenantHost(IConfiguration configuration, OrgContext currentTenant) =>
         TenantHostnamePolicy.BuildHost(
             configuration.GetRequired(ConfigKeys.AppBaseUrl),
             configuration[ConfigKeys.TenantResolutionBaseDomain],
             configuration[ConfigKeys.TenantResolutionSubdomainPrefix],
-            currentTenant.TenantSlug);
+            currentTenant.OrgSlug);
 
     public static void MapCalendarFeedEndpoints(this WebApplication app)
     {
@@ -59,7 +59,7 @@ public static class CalendarFeedEndpoints
             ICalendarFeedTokenRepository tokenRepo,
             ICalendarFeedService feedService,
             IConfiguration configuration,
-            ICurrentTenant currentTenant,
+            OrgContext currentTenant,
             OrgContext orgContext,
             IIdentityLinkService identityLinks,
             IFeatureGate featureGate,
@@ -121,7 +121,7 @@ public static class CalendarFeedEndpoints
             ICalendarFeedService feedService,
             ICurrentPrincipal principal,
             IConfiguration configuration,
-            ICurrentTenant currentTenant,
+            OrgContext currentTenant,
             IValidator<CreateCalendarFeedRequest> validator,
             IFeatureGate featureGate,
             TimeProvider time,

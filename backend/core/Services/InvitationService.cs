@@ -48,14 +48,8 @@ public sealed class InvitationService : IInvitationService
         _background = background ?? new InlineMailDispatcher(emailService);
     }
 
-    public async Task<(Models.Invitation invitation, string token)?> InviteUserAsync(
-        TenantContext tenant, Guid invitedBy, string email, Models.UserRole role, CancellationToken ct = default) =>
-        await InviteAsync(tenant, invitedBy, email, role, ct) is InviteUserResult.Invited invited
-            ? (invited.Invitation, invited.Token)
-            : null;
-
     public async Task<InviteUserResult> InviteAsync(
-        TenantContext tenant, Guid invitedBy, string email, Models.UserRole role, CancellationToken ct = default)
+        OrgContext tenant, Guid invitedBy, string email, TenantRole role, CancellationToken ct = default)
     {
         email = UserProvisioningService.Normalize(email);
 
@@ -67,7 +61,7 @@ public sealed class InvitationService : IInvitationService
         // Community: CommunityQuotaEnforcer is a no-op (unlimited).
         await using var countCmd = new NpgsqlCommand(
             "SELECT COUNT(*) FROM tenant_memberships WHERE tenant_id = @tenantId AND status = 'active'", conn);
-        countCmd.Parameters.AddWithValue("tenantId", tenant.TenantId);
+        countCmd.Parameters.AddWithValue("tenantId", tenant.OrgId);
         var currentCount = Convert.ToInt32(await countCmd.ExecuteScalarAsync(ct));
         await _quotaEnforcer.EnsureWithinLimitAsync(QuotaResourceTypes.ActiveSeats, currentCount, 1, ct);
 
@@ -75,8 +69,6 @@ public sealed class InvitationService : IInvitationService
         await using var checkUserCmd = new NpgsqlCommand("SELECT id FROM users WHERE LOWER(email) = @email", conn);
         checkUserCmd.Parameters.AddWithValue("email", email);
         var existingUserId = await checkUserCmd.ExecuteScalarAsync(ct) as Guid?;
-
-        var org = tenant.ToOrgContext();
 
         if (existingUserId.HasValue)
         {
@@ -89,19 +81,19 @@ public sealed class InvitationService : IInvitationService
                 VALUES (@userId, @tenantId, @role, 'active', NOW(), NOW())
                 ON CONFLICT (user_id, tenant_id) DO NOTHING", conn, tx);
             membershipCmd.Parameters.AddWithValue("userId", existingUserId.Value);
-            membershipCmd.Parameters.AddWithValue("tenantId", tenant.TenantId);
-            membershipCmd.Parameters.AddWithValue("role", role.ToString().ToLowerInvariant());
+            membershipCmd.Parameters.AddWithValue("tenantId", tenant.OrgId);
+            membershipCmd.Parameters.AddWithValue("role", RoleConstants.ToDbValue(role));
             if (await membershipCmd.ExecuteNonQueryAsync(ct) == 0)
             {
-                _logger.LogInformation("Did not invite user {UserId}: already a member of tenant {TenantId}", existingUserId.Value, tenant.TenantId);
+                _logger.LogInformation("Did not invite user {UserId}: already a member of tenant {TenantId}", existingUserId.Value, tenant.OrgId);
                 return new InviteUserResult.AlreadyMember();
             }
 
-            await _tenantUserService.CreateUserStubInTenantDatabaseAsync(org, existingUserId.Value, email, ct);
+            await _tenantUserService.CreateUserStubInTenantDatabaseAsync(tenant, existingUserId.Value, email, ct);
             await tx.CommitAsync(ct);
 
-            _logger.LogInformation("Added existing user {UserId} to tenant {TenantId} with role {Role}", existingUserId.Value, tenant.TenantId, role);
-            await _tenantUserService.RecordAuditEventAsync(org, TenantAuditActions.UserAddedToTenant, invitedBy, "user", existingUserId.Value.ToString(), new { email, role = role.ToString() }, ct);
+            _logger.LogInformation("Added existing user {UserId} to tenant {TenantId} with role {Role}", existingUserId.Value, tenant.OrgId, role);
+            await _tenantUserService.RecordAuditEventAsync(tenant, TenantAuditActions.UserAddedToTenant, invitedBy, "user", existingUserId.Value.ToString(), new { email, role = role.ToString() }, ct);
             return new InviteUserResult.AddedDirectly(existingUserId.Value, email, role);
         }
 
@@ -114,9 +106,9 @@ public sealed class InvitationService : IInvitationService
             VALUES (@email, @role, @invitedBy, @tenantId, @tokenHash, @expiresAt, NOW(), NOW())
             RETURNING id, email, role, invited_by, token_hash, expires_at, accepted_at, created_at", conn);
         insertCmd.Parameters.AddWithValue("email", email);
-        insertCmd.Parameters.AddWithValue("role", role.ToString().ToLowerInvariant());
+        insertCmd.Parameters.AddWithValue("role", RoleConstants.ToDbValue(role));
         insertCmd.Parameters.AddWithValue("invitedBy", invitedBy);
-        insertCmd.Parameters.AddWithValue("tenantId", tenant.TenantId);
+        insertCmd.Parameters.AddWithValue("tenantId", tenant.OrgId);
         insertCmd.Parameters.AddWithValue("tokenHash", tokenHash);
         insertCmd.Parameters.AddWithValue("expiresAt", _time.GetUtcNow().UtcDateTime.AddDays(settings.Invitation_ExpiryDays));
 
@@ -126,7 +118,7 @@ public sealed class InvitationService : IInvitationService
         await reader.CloseAsync();
 
         await _emailService.SendInvitationEmailAsync(email, token, invitation.ExpiresAt, ct);
-        await _tenantUserService.RecordAuditEventAsync(org, TenantAuditActions.UserInvited, invitedBy, "invitation", invitation.Id.ToString(), new { email, role = role.ToString() }, ct);
+        await _tenantUserService.RecordAuditEventAsync(tenant, TenantAuditActions.UserInvited, invitedBy, "invitation", invitation.Id.ToString(), new { email, role = role.ToString() }, ct);
 
         return new InviteUserResult.Invited(invitation, token);
     }
@@ -168,7 +160,7 @@ public sealed class InvitationService : IInvitationService
         await conn.OpenAsync(ct);
 
         await using var findCmd = new NpgsqlCommand(@"
-            SELECT i.id, i.email, i.role, i.tenant_id, i.expires_at, i.accepted_at, t.db_identifier, t.slug
+            SELECT i.id, i.email, i.role, i.tenant_id, i.expires_at, i.accepted_at, t.db_identifier, t.slug, t.status
             FROM invitations i INNER JOIN tenants t ON i.tenant_id = t.id
             WHERE i.token_hash = @tokenHash", conn);
         findCmd.Parameters.AddWithValue("tokenHash", tokenHash);
@@ -178,12 +170,13 @@ public sealed class InvitationService : IInvitationService
 
         var invitationId = reader.GetGuid("id");
         var email = reader.GetString("email");
-        var role = UserHelper.ParseUserRole(reader.GetString("role"));
+        var role = RoleConstants.ParseRoleString(reader.GetString("role"));
         var tenantId = reader.GetGuid("tenant_id");
         var expiresAt = reader.GetDateTime("expires_at");
         var acceptedAt = reader.GetNullableDateTime("accepted_at");
         var dbIdentifier = reader.GetString("db_identifier");
         var tenantSlug = reader.GetString("slug");
+        var tenantStatus = reader.GetString("status");
         await reader.CloseAsync();
 
         if (acceptedAt.HasValue) return (null, "Invitation has already been accepted");
@@ -193,7 +186,7 @@ public sealed class InvitationService : IInvitationService
         // SaaS: CreateConnectionForDatabase routes to the per-tenant database.
         // Community: CreateConnectionForDatabase returns the single shared database.
         var orgCs = _connectionFactory.CreateConnectionForDatabase(dbIdentifier).ConnectionString;
-        var org = new OrgContext { OrgId = tenantId, OrgSlug = tenantSlug, DbConnectionString = orgCs };
+        var org = new OrgContext { OrgId = tenantId, OrgSlug = tenantSlug, DbConnectionString = orgCs, Status = tenantStatus };
 
         await using var transaction = await conn.BeginTransactionAsync(ct);
         try
@@ -234,7 +227,7 @@ public sealed class InvitationService : IInvitationService
                 conn, transaction);
             membershipCmd.Parameters.AddWithValue("userId", userId);
             membershipCmd.Parameters.AddWithValue("tenantId", tenantId);
-            membershipCmd.Parameters.AddWithValue("role", role.ToString().ToLowerInvariant());
+            membershipCmd.Parameters.AddWithValue("role", RoleConstants.ToDbValue(role));
             await membershipCmd.ExecuteNonQueryAsync(ct);
 
             await transaction.CommitAsync(ct);
@@ -269,7 +262,7 @@ public sealed class InvitationService : IInvitationService
     }
 
     public async Task<List<Models.Invitation>> GetPendingInvitationsAsync(
-        TenantContext tenant, CancellationToken ct = default)
+        OrgContext tenant, CancellationToken ct = default)
     {
         await using var conn = _connectionFactory.CreateControlPlaneConnection();
         await conn.OpenAsync(ct);
@@ -279,7 +272,7 @@ public sealed class InvitationService : IInvitationService
             FROM invitations
             WHERE tenant_id = @tenantId AND accepted_at IS NULL AND expires_at > NOW()
             ORDER BY created_at DESC", conn);
-        cmd.Parameters.AddWithValue("tenantId", tenant.TenantId);
+        cmd.Parameters.AddWithValue("tenantId", tenant.OrgId);
 
         await using var reader = await cmd.ExecuteReaderAsync(ct);
         var invitations = new List<Models.Invitation>();
@@ -288,7 +281,7 @@ public sealed class InvitationService : IInvitationService
     }
 
     public async Task<bool> RevokeInvitationAsync(
-        TenantContext tenant, Guid invitationId, Guid revokedBy, CancellationToken ct = default)
+        OrgContext tenant, Guid invitationId, Guid revokedBy, CancellationToken ct = default)
     {
         await using var conn = _connectionFactory.CreateControlPlaneConnection();
         await conn.OpenAsync(ct);
@@ -296,17 +289,17 @@ public sealed class InvitationService : IInvitationService
         await using var cmd = new NpgsqlCommand(@"
             DELETE FROM invitations WHERE id = @invitationId AND tenant_id = @tenantId AND accepted_at IS NULL", conn);
         cmd.Parameters.AddWithValue("invitationId", invitationId);
-        cmd.Parameters.AddWithValue("tenantId", tenant.TenantId);
+        cmd.Parameters.AddWithValue("tenantId", tenant.OrgId);
 
         var rowsAffected = await cmd.ExecuteNonQueryAsync(ct);
         if (rowsAffected > 0)
-            await _tenantUserService.RecordAuditEventAsync(tenant.ToOrgContext(), TenantAuditActions.InvitationRevoked, revokedBy, "invitation", invitationId.ToString(), ct: ct);
+            await _tenantUserService.RecordAuditEventAsync(tenant, TenantAuditActions.InvitationRevoked, revokedBy, "invitation", invitationId.ToString(), ct: ct);
 
         return rowsAffected > 0;
     }
 
     public async Task<bool> ResendInvitationAsync(
-        TenantContext tenant, Guid invitationId, Guid resentBy, CancellationToken ct = default)
+        OrgContext tenant, Guid invitationId, Guid resentBy, CancellationToken ct = default)
     {
         await using var conn = _connectionFactory.CreateControlPlaneConnection();
         await conn.OpenAsync(ct);
@@ -325,7 +318,7 @@ public sealed class InvitationService : IInvitationService
         cmd.Parameters.AddWithValue("tokenHash", HashToken(token));
         cmd.Parameters.AddWithValue("expiresAt", _time.GetUtcNow().UtcDateTime.AddDays(settings.Invitation_ExpiryDays));
         cmd.Parameters.AddWithValue("invitationId", invitationId);
-        cmd.Parameters.AddWithValue("tenantId", tenant.TenantId);
+        cmd.Parameters.AddWithValue("tenantId", tenant.OrgId);
 
         string email;
         DateTime expiresAt;
@@ -338,7 +331,7 @@ public sealed class InvitationService : IInvitationService
 
         await _emailService.SendInvitationEmailAsync(email, token, expiresAt, ct);
         await _tenantUserService.RecordAuditEventAsync(
-            tenant.ToOrgContext(), TenantAuditActions.InvitationResent, resentBy,
+            tenant, TenantAuditActions.InvitationResent, resentBy,
             "invitation", invitationId.ToString(), new { email }, ct);
 
         return true;
@@ -348,7 +341,7 @@ public sealed class InvitationService : IInvitationService
     {
         Id = reader.GetGuid("id"),
         Email = reader.GetString("email"),
-        Role = UserHelper.ParseUserRole(reader.GetString("role")),
+        Role = RoleConstants.ParseRoleString(reader.GetString("role")),
         InvitedBy = reader.GetGuid("invited_by"),
         TokenHash = reader.GetString("token_hash"),
         ExpiresAt = reader.GetDateTime("expires_at"),

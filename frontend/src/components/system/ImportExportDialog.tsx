@@ -39,8 +39,6 @@ interface ImportExportDialogProps {
   onExport?: (format: ExportFormat) => void;
   onImport?: (file: File, format: ImportFormat) => void;
   siteId?: string;
-  /** Where the upsell's CTA points when the tenant's plan lacks the feature. Omit to hide the CTA. */
-  upgradeHref?: string;
 }
 
 /**
@@ -56,7 +54,6 @@ export function ImportExportDialog({
   onExport,
   onImport,
   siteId,
-  upgradeHref,
 }: ImportExportDialogProps) {
   // Gating both modes here covers every registered flow at once: the per-page
   // CSV/JSON exports and imports are built client-side, so this dialog is
@@ -156,7 +153,6 @@ export function ImportExportDialog({
           <FeatureUpsell
             title="Data export / import"
             description="Move data in and out of Orkyo — CSV and JSON per page, and a PDF of the schedule. Available on Professional and Enterprise plans."
-            upgradeHref={upgradeHref}
           />
         </DialogContent>
       </Dialog>

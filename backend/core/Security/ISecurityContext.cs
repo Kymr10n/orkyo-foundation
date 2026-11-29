@@ -42,28 +42,6 @@ public interface ICurrentPrincipal
 }
 
 /// <summary>
-/// Provides access to the current tenant context.
-/// Injected into endpoints and services that need tenant context.
-/// </summary>
-public interface ICurrentTenant
-{
-    /// <summary>Whether a tenant has been resolved for this request</summary>
-    bool HasTenant { get; }
-
-    /// <summary>The current tenant's ID</summary>
-    Guid TenantId { get; }
-
-    /// <summary>The current tenant's slug</summary>
-    string TenantSlug { get; }
-
-    /// <summary>The tenant database connection string</summary>
-    string TenantDbConnectionString { get; }
-
-    /// <summary>Get tenant ID or throw if no tenant</summary>
-    Guid RequireTenantId();
-}
-
-/// <summary>
 /// Provides access to the current authorization context.
 /// Combines tenant and role information for authorization decisions.
 /// </summary>

@@ -122,6 +122,35 @@ public class CriterionValidatorTests
         Assert.Contains(result.Errors, e => e.ErrorMessage.Contains("must start with a letter"));
     }
 
+    [Fact]
+    public void Create_DuplicateEnumValues_Fails()
+    {
+        var request = new CreateCriterionRequest
+        {
+            Name = "Color",
+            DataType = CriterionDataType.Enum,
+            EnumValues = new List<string> { "A", "B", "A" },
+            ResourceTypeKeys = new List<string> { "space" }
+        };
+        var result = _createValidator.Validate(request);
+        Assert.False(result.IsValid);
+        Assert.Contains(result.Errors, e => e.ErrorMessage.Contains("unique"));
+    }
+
+    [Fact]
+    public void Create_CaseDifferentEnumValues_Pass()
+    {
+        var request = new CreateCriterionRequest
+        {
+            Name = "Color",
+            DataType = CriterionDataType.Enum,
+            EnumValues = new List<string> { "a", "A" },
+            ResourceTypeKeys = new List<string> { "space" }
+        };
+        var result = _createValidator.Validate(request);
+        Assert.True(result.IsValid);
+    }
+
     public static TheoryData<List<string>?, string> InvalidApplicability => new()
     {
         { null, "At least one applicability value is required." },

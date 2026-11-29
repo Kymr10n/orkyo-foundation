@@ -8,6 +8,68 @@ orkyo-saas). The format follows [Keep a Changelog](https://keepachangelog.com/en
 
 ## [Unreleased]
 
+> 2.0.0 is tagged and its NuGet and npm packages are published, but it has no Keycloak image:
+> the first release on a new `-orkyo-<major>` line must change `keycloak/**` (see
+> `keycloak/Dockerfile`), and 2.0.0 did not. 2.0.1 is the release to pin.
+
+### Breaking
+- **`TenantRole` is the only role enum.** `UserRole` is removed; `User.Role`, `Invitation.Role`,
+  `InviteUserRequest.Role`, `UpdateUserRoleRequest.Role`, `IInvitationService.InviteAsync` and
+  `IUserManagementService.UpdateUserRoleAsync` take `TenantRole`. The stored and wire string of a
+  role comes from `RoleConstants.ToDbValue`, never from the enum member name; reads go through
+  `RoleConstants.ParseRoleString`. `UserHelper.ParseUserRole` is removed. The request validators
+  reject `TenantRole.None`. The wire contract (`"admin"`, `"editor"`, `"viewer"`) is unchanged.
+- **Every last-active-admin refusal is `409 Conflict`.** Demoting or removing the last active
+  admin (`PATCH /api/users/{id}/role`, `DELETE /api/users/{id}`) and the last admin leaving a tenant
+  all answer 409 with the same message; before, the first two answered 400 and the leave path
+  answered 400 or 409 depending on a race. `IUserManagementService.UpdateUserRoleAsync` and
+  `DeleteUserAsync` return `Task` and throw `ConflictException` / `NotFoundException`.
+  `Orkyo.Shared.Result` (their only use) is removed. `LastActiveAdminPolicy` is removed — the rule
+  lives in `ActiveAdminGuard`, inside the locked write. `TenantLeaveMembershipPolicy.Evaluate`
+  lost its `activeAdminCount` parameter and the `LastAdminCannotLeave` decision;
+  `TenantLeaveLookup` lost `ActiveAdminCount`.
+- **Frontend: `TenantApp` takes one `upgradeHref` slot prop.** `reportingApiUnavailableRedirectTo`
+  and `aiAssistantUnavailableRedirectTo` are gone, and so is the per-component `upgradeHref` prop
+  on `AppLayout`, `TopBar`, `TokenSettingsPage`, `AiAssistantSettings`, `OrganizationSettings`,
+  `PlatformApiSettings`, `ReportingApiSettings`, `AuditLogTab`, `CalendarFeedDialog`,
+  `ImportExportDialog`, `SpreadsheetImportWizard` and `FeatureUpsell`. `TenantApp` provides the
+  link once through `UpgradeHrefContext`; `FeatureUpsell` reads it with `useUpgradeHref()`, so a
+  gated surface cannot lose its CTA by a missed prop. Omit the prop (Community) and upsells render
+  without a CTA, as before.
+- **Frontend: the SaaS-only platform-admin API left `lib/api/admin-api.ts`.** Removed exports:
+  `getAdminTenants`, `createAdminTenant`, `updateAdminTenant`, `deleteAdminTenant`, `getAdminUsers`,
+  `getAdminUser`, `deactivateAdminUser`, `reactivateAdminUser`, `deleteAdminUser`,
+  `promoteSiteAdmin`, `revokeSiteAdmin`, `getAdminTenantMembers`, `addAdminTenantMember`,
+  `updateAdminTenantMember`, `removeAdminTenantMember`, `getAdminTenantsUsage`,
+  `getAdminTenantQuotas`, `upsertAdminQuotaOverride`, `deleteAdminQuotaOverride`,
+  `getPlatformAuditEvents`, the types `AdminTenant`, `AdminUser`, `AdminUserDetail`,
+  `AdminUserIdentity`, `AdminUserMembership`, `AdminTenantMember`, `AdminListPaging`,
+  `TenantUsageRow`, `AdminTenantQuotaDetail`, `PlatformAuditEvent`, `PlatformAuditPage`,
+  `PlatformAuditFilters`, `TenantStatus`, the `TENANT_STATUS` re-export (import it from
+  `constants/auth`), and the query keys `qk.admin.tenants*`, `users*`, `tenantMembers*`,
+  `tenantQuotas`. Multi-tenant provisioning has no Community analogue; orkyo-saas owns these
+  now. Break-glass, settings, diagnostics and `qk.admin.audit/diagnostics/settings/…` stay.
+- **`OrgContext` is the only request-scoped tenant type.** `TenantContext`, `ICurrentTenant` /
+  `CurrentTenant`, `TenantContextExtensions.ToOrgContext`, `OrgContextExtensions.FromTenant`,
+  `HttpContextItemKeys.TenantContext` and `TenantContextAccessExtensions.GetTenantContext` are
+  removed. `OrgContext` is no longer sealed and carries `Status`. `ITenantResolver.ResolveTenantAsync`
+  returns `OrgContext?`; `IDbConnectionFactory.CreateTenantConnection`, `IInvitationService`,
+  `IReportingQueryService`, `ExportService` and `FeedbackRepository` take `OrgContext`; services that
+  run with or without a tenant (`AdminAuditService`, `TenantMembershipMiddleware`, the MCP and
+  reporting token filters) read `IOrgContextAccessor.Current`. A product's tenant middleware writes
+  one item, `HttpContextItemKeys.OrgContext`, and registers no `TenantContext`. Out-of-request scopes
+  (`BackgroundDispatcher`) carry the tenant on the new `OrgContextHolder`.
+- **`MapFoundationEndpoints()` fails at startup when a product-only seam is missing.** It checks
+  that `IDbConnectionFactory`, `IOrgDbConnectionFactory`, `OrgContext`, `DeploymentConfig` and
+  `ITenantResolver` are registered and throws naming the missing one, instead of a 500 on the first
+  request that needs it.
+- **`IInvitationService.InviteUserAsync` is removed.** It was the pre-2026-09 shape kept for one
+  SaaS test; call `InviteAsync` and match on `InviteUserResult`.
+- **`AccessMessages.SelfServiceWorkspaceClosed` and `EmailTemplates.GetDesignPartnerConfirmationEmail`
+  moved to orkyo-saas.** The design-partner programme has no Community analogue, and the message
+  carried a marketing URL that a foundation release should not own. `EmailTemplates.Layout` is now
+  public so a product can build its own branded template on it.
+
 ### Security
 - **Keycloak base 26.7.4 → 26.7.5.** Closes CVE-2026-91776 and CVE-2026-91777 (jackson-databind,
   published 2026-10-01) and retires five standing scan exceptions the patch release fixes at the
@@ -15,6 +77,11 @@ orkyo-saas). The format follows [Keep a Changelog](https://keepachangelog.com/en
   (CVE-2026-84939) and Jackson (CVE-2026-68497). Only the `mssql-jdbc` false positive remains.
 
 ### Added
+- **Edition-neutral defaults for `IQuotaEnforcer`, `IAdminAuditService`, `ITenantMembershipQuery`
+  and `IBreakGlassSessionStore`.** `AddFoundationServices` registers `NoOpQuotaEnforcer`,
+  `AdminAuditService`, `ControlPlaneTenantMembershipQuery` and `NullBreakGlassSessionStore` with
+  `TryAdd`; Community runs on them as-is, SaaS overrides the ones it prices. A product no longer
+  restates them.
 - **Tenant data transfer, backend (docs/tenant-transfer-spec.md).** A tenant admin can download
   the tenant's data as one archive (`GET /api/admin/transfer/export`) and load an archive in
   place of the tenant's data (`POST /api/admin/transfer/import?confirmation=<slug>`, with
@@ -136,6 +203,9 @@ orkyo-saas). The format follows [Keep a Changelog](https://keepachangelog.com/en
   allow-list can drift safely.
 
 ### Fixed
+- **A criterion cannot be created with duplicate enum values.** Create and update now share one
+  uniqueness rule (`CriterionEnumValueRules`); before, only the update validator rejected them, so
+  a criterion could be created in a shape it could not be updated to.
 - **Capacity checks compare the peak load, not the sum** (`ResourceLoad`). A Fractional resource
   was flagged when bookings that never ran at the same time added up past its availability; now
   only the highest load at one instant counts, and touching bookings do not stack. A stored booking

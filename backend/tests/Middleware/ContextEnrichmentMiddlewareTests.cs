@@ -18,7 +18,6 @@ public class ContextEnrichmentMiddlewareTests
     private readonly Mock<ITenantUserService> _mockTenantUserService = new();
     private readonly Mock<IBreakGlassSessionStore> _mockBreakGlass = new();
     private readonly CurrentPrincipal _currentPrincipal = new();
-    private readonly CurrentTenant _currentTenant = new();
     private readonly CurrentAuthorizationContext _currentAuthContext = new();
     private readonly SingleFlightCache _cache = NewCache();
 
@@ -33,11 +32,11 @@ public class ContextEnrichmentMiddlewareTests
     private ContextEnrichmentMiddleware CreateMiddleware(RequestDelegate next) =>
         new(next, _mockLogger.Object, _cache);
 
-    private static HttpContext CreateHttpContext(ClaimsPrincipal? user = null, TenantContext? tenantContext = null)
+    private static HttpContext CreateHttpContext(ClaimsPrincipal? user = null, OrgContext? tenantContext = null)
     {
         var context = new DefaultHttpContext();
         if (user != null) context.User = user;
-        if (tenantContext != null) context.Items["TenantContext"] = tenantContext;
+        if (tenantContext != null) context.Items["OrgContext"] = tenantContext;
         return context;
     }
 
@@ -57,18 +56,18 @@ public class ContextEnrichmentMiddlewareTests
         return new ClaimsPrincipal(new ClaimsIdentity(claims, "Bearer"));
     }
 
-    private static TenantContext CreateTenantContext(Guid? tenantId = null, string slug = "test") =>
+    private static OrgContext CreateTenantContext(Guid? tenantId = null, string slug = "test") =>
         new()
         {
-            TenantId = tenantId ?? Guid.NewGuid(),
-            TenantSlug = slug,
-            TenantDbConnectionString = $"Host=localhost;Database=tenant_{slug}",
+            OrgId = tenantId ?? Guid.NewGuid(),
+            OrgSlug = slug,
+            DbConnectionString = $"Host=localhost;Database=tenant_{slug}",
             Status = "active"
         };
 
     private Task InvokeMiddleware(HttpContext context) =>
         CreateMiddleware(_ => Task.CompletedTask).InvokeAsync(
-            context, _currentPrincipal, _currentTenant, _currentAuthContext,
+            context, _currentPrincipal, _currentAuthContext,
             _mockIdentityLinkService.Object, _mockTenantUserService.Object,
             _mockBreakGlass.Object);
 
@@ -81,12 +80,12 @@ public class ContextEnrichmentMiddlewareTests
     }
 
     [Fact]
-    public async Task AnonymousUserWithTenant_SetsOnlyTenantContext()
+    public async Task AnonymousUserWithTenant_SetsNoPrincipalAndNoMembership()
     {
         var tenant = CreateTenantContext();
         await InvokeMiddleware(CreateHttpContext(tenantContext: tenant));
         _currentPrincipal.IsAuthenticated.Should().BeFalse();
-        _currentTenant.TenantId.Should().Be(tenant.TenantId);
+        _currentAuthContext.IsMember.Should().BeFalse();
     }
 
     [Fact]
@@ -103,7 +102,7 @@ public class ContextEnrichmentMiddlewareTests
     {
         var userId = Guid.NewGuid();
         var tenant = CreateTenantContext();
-        _mockIdentityLinkService.Setup(s => s.GetUserTenantRoleAsync(userId, tenant.TenantId)).ReturnsAsync(TenantRole.Admin);
+        _mockIdentityLinkService.Setup(s => s.GetUserTenantRoleAsync(userId, tenant.OrgId)).ReturnsAsync(TenantRole.Admin);
         _mockTenantUserService.Setup(s => s.CreateUserStubInTenantDatabaseAsync(It.IsAny<OrgContext>(), userId, "test@example.com")).Returns(Task.CompletedTask);
 
         await InvokeMiddleware(CreateHttpContext(user: CreateLegacyUser(userId), tenantContext: tenant));
@@ -118,7 +117,7 @@ public class ContextEnrichmentMiddlewareTests
     {
         var userId = Guid.NewGuid();
         var tenant = CreateTenantContext();
-        _mockIdentityLinkService.Setup(s => s.GetUserTenantRoleAsync(userId, tenant.TenantId)).ReturnsAsync(TenantRole.None);
+        _mockIdentityLinkService.Setup(s => s.GetUserTenantRoleAsync(userId, tenant.OrgId)).ReturnsAsync(TenantRole.None);
 
         await InvokeMiddleware(CreateHttpContext(user: CreateLegacyUser(userId), tenantContext: tenant));
 
@@ -182,7 +181,7 @@ public class ContextEnrichmentMiddlewareTests
             IsSiteAdmin = true
         };
         _mockIdentityLinkService.Setup(s => s.FindByExternalIdentityAsync(AuthProvider.Keycloak, subject)).ReturnsAsync(linkedPrincipal);
-        _mockBreakGlass.Setup(s => s.HasActiveSession(internalUserId, tenant.TenantSlug)).Returns(true);
+        _mockBreakGlass.Setup(s => s.HasActiveSession(internalUserId, tenant.OrgSlug)).Returns(true);
 
         await InvokeMiddleware(CreateHttpContext(user: CreateKeycloakUser(subject, isSiteAdmin: true), tenantContext: tenant));
 
@@ -233,14 +232,14 @@ public class ContextEnrichmentMiddlewareTests
         var user = CreateKeycloakUser(subject);
         var middleware = new ContextEnrichmentMiddleware(_ => Task.CompletedTask, _mockLogger.Object, _cache);
 
-        await middleware.InvokeAsync(CreateHttpContext(user, tenant), new CurrentPrincipal(), new CurrentTenant(), new CurrentAuthorizationContext(),
+        await middleware.InvokeAsync(CreateHttpContext(user, tenant), new CurrentPrincipal(), new CurrentAuthorizationContext(),
             _mockIdentityLinkService.Object, _mockTenantUserService.Object, _mockBreakGlass.Object);
 
         // The cache is no longer static, so "cleared" is a second middleware over a fresh cache —
         // what a host that resets its IMemoryCache between tests gives the pipeline.
         var afterReset = new ContextEnrichmentMiddleware(_ => Task.CompletedTask, _mockLogger.Object, NewCache());
 
-        await afterReset.InvokeAsync(CreateHttpContext(user, tenant), new CurrentPrincipal(), new CurrentTenant(), new CurrentAuthorizationContext(),
+        await afterReset.InvokeAsync(CreateHttpContext(user, tenant), new CurrentPrincipal(), new CurrentAuthorizationContext(),
             _mockIdentityLinkService.Object, _mockTenantUserService.Object, _mockBreakGlass.Object);
 
         _mockIdentityLinkService.Verify(s => s.FindByExternalIdentityAsync(AuthProvider.Keycloak, subject), Times.Exactly(2));
@@ -268,7 +267,7 @@ public class ContextEnrichmentMiddlewareTests
         var second = new CurrentPrincipal();
         await CreateMiddleware(_ => Task.CompletedTask).InvokeAsync(
             CreateHttpContext(user: CreateKeycloakUser(subject, isSiteAdmin: true)),
-            second, new CurrentTenant(), new CurrentAuthorizationContext(),
+            second, new CurrentAuthorizationContext(),
             _mockIdentityLinkService.Object, _mockTenantUserService.Object, _mockBreakGlass.Object);
 
         second.IsSiteAdmin.Should().BeTrue();

@@ -16,12 +16,12 @@ public interface IDbConnectionFactory : IOrgDbConnectionFactory
     NpgsqlConnection CreateControlPlaneConnection();
 
     /// <summary>Creates a connection to a tenant's database (business data).</summary>
-    NpgsqlConnection CreateTenantConnection(TenantContext tenant);
+    NpgsqlConnection CreateTenantConnection(OrgContext tenant);
 
     /// <summary>
     /// Creates a connection to a tenant database by its database identifier
     /// (e.g. <c>tenant_acme</c>). Useful during provisioning when no
-    /// <see cref="TenantContext"/> is available yet.
+    /// <see cref="OrgContext"/> is available yet.
     /// </summary>
     NpgsqlConnection CreateConnectionForDatabase(string dbIdentifier);
 

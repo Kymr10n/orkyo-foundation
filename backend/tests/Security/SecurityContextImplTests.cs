@@ -100,43 +100,4 @@ public class SecurityContextImplTests
 
         principal.DisplayName.Should().Be("Alice");
     }
-
-    // ── CurrentTenant.TenantDbConnectionString ─────────────────────────────
-
-    [Fact]
-    public void CurrentTenant_TenantDbConnectionString_DefaultsToEmpty()
-    {
-        var tenant = new CurrentTenant();
-        tenant.TenantDbConnectionString.Should().BeEmpty();
-    }
-
-    [Fact]
-    public void CurrentTenant_TenantDbConnectionString_ReturnsValueAfterSetContext()
-    {
-        var tenant = new CurrentTenant();
-        tenant.SetContext(new TenantContext
-        {
-            TenantId = Guid.NewGuid(),
-            TenantSlug = "acme",
-            TenantDbConnectionString = "Host=pg;Database=acme",
-            Status = "active"
-        });
-
-        tenant.TenantDbConnectionString.Should().Be("Host=pg;Database=acme");
-    }
-
-    [Fact]
-    public void CurrentTenant_TenantSlug_ReturnsValueAfterSetContext()
-    {
-        var tenant = new CurrentTenant();
-        tenant.SetContext(new TenantContext
-        {
-            TenantId = Guid.NewGuid(),
-            TenantSlug = "my-org",
-            TenantDbConnectionString = "Host=pg",
-            Status = "active"
-        });
-
-        tenant.TenantSlug.Should().Be("my-org");
-    }
 }

@@ -46,6 +46,7 @@ import { AUTH_STAGES, AUTH_EVENTS, ROUTE_ABOUT, ROUTE_ACCOUNT, ROUTE_ASSETS,
   isBlockedTenantState } from '@foundation/src/constants/auth';
 import { RESOURCE_TYPE_TAB } from '@foundation/src/constants/resource-class';
 import type { AccountPageExtraTab } from '@foundation/src/pages/AccountPage';
+import { UpgradeHrefProvider } from "@foundation/src/contexts/UpgradeHrefContext";
 
 // Lazy-loaded pages — split into separate chunks to reduce initial bundle size
 const AccountPage = lazy(() => import('@foundation/src/pages/AccountPage').then(m => ({ default: m.AccountPage })));
@@ -110,19 +111,10 @@ export interface TenantAppProps {
   accountTabs?: AccountPageExtraTab[];
   /**
    * Optional plans/upgrade link. Every tier-gated surface shows an upsell whose CTA links
-   * here (instead of silently redirecting): Reporting API, audit log, and calendar
-   * subscriptions. Omit it (Community) and those upsells render without a CTA. Name kept
-   * stable — despite now covering more than reporting — as it is the public prop consumed
-   * by product apps via the published package.
+   * here (instead of silently redirecting). Omit it (Community) and those upsells render
+   * without a CTA. Provided once through `UpgradeHrefContext`; `FeatureUpsell` reads it.
    */
-  reportingApiUnavailableRedirectTo?: string;
-
-  /**
-   * Where to send someone whose plan does not include the AI assistant. Optional and
-   * separate from the reporting prop so an edition can point the two at different pages;
-   * falls back to it when omitted.
-   */
-  aiAssistantUnavailableRedirectTo?: string;
+  upgradeHref?: string;
 
   /**
    * The product's own site-administration surface, rendered at `ROUTE_SITE_ADMIN` for a
@@ -137,15 +129,15 @@ export interface TenantAppProps {
 export function TenantApp(props: TenantAppProps = {}) {
   return (
     <TooltipProvider delayDuration={300}>
-      <TenantAppRoutes {...props} />
+      <UpgradeHrefProvider href={props.upgradeHref}>
+        <TenantAppRoutes {...props} />
+      </UpgradeHrefProvider>
     </TooltipProvider>
   );
 }
 
 function TenantAppRoutes({
   accountTabs,
-  reportingApiUnavailableRedirectTo,
-  aiAssistantUnavailableRedirectTo,
   renderAdminPage,
 }: TenantAppProps = {}) {
   const { authStage, membership, sessionData, send, canAccessAdminPage } = useAuth();
@@ -224,7 +216,7 @@ function TenantAppRoutes({
         <Route path={ROUTE_ABOUT} element={<RequireAuth><RouteErrorBoundary label="page"><AboutPage /></RouteErrorBoundary></RequireAuth>} />
         <Route path={ROUTE_ACCOUNT} element={<RequireAuth requireMembership={false}><RouteErrorBoundary label="page"><AccountPage accountTabs={accountTabs} /></RouteErrorBoundary></RequireAuth>} />
         <Route path={ROUTE_MESSAGES} element={<RequireAuth><RouteErrorBoundary label="page"><MessagesPage /></RouteErrorBoundary></RequireAuth>} />
-        <Route path={ROUTE_HOME} element={<RequireAuth><AppLayout upgradeHref={reportingApiUnavailableRedirectTo} /></RequireAuth>}>
+        <Route path={ROUTE_HOME} element={<RequireAuth><AppLayout /></RequireAuth>}>
           <Route index element={<UtilizationPage />} />
           <Route path={ROUTE_REQUESTS} element={<RequestsPage />} />
           {/* The dependency planner for one parent's children. Its own route, not a dialog:
@@ -287,12 +279,12 @@ function TenantAppRoutes({
             <Route index element={<Navigate to={ROUTE_TENANT_ADMIN_SITES} replace />} />
             <Route path={ROUTE_TENANT_ADMIN_SITES} element={<SiteSettings />} />
             <Route path={ROUTE_TENANT_ADMIN_USERS} element={<UserSettings />} />
-            <Route path={ROUTE_TENANT_ADMIN_ORGANIZATION} element={<OrganizationSettings upgradeHref={reportingApiUnavailableRedirectTo} />} />
+            <Route path={ROUTE_TENANT_ADMIN_ORGANIZATION} element={<OrganizationSettings />} />
             <Route path={ROUTE_TENANT_ADMIN_CONFIGURATION} element={<TenantConfigSettings scope="tenant" />} />
-            <Route path={ROUTE_TENANT_ADMIN_INTEGRATIONS} element={<ReportingApiSettings upgradeHref={reportingApiUnavailableRedirectTo} />} />
-            <Route path={ROUTE_TENANT_ADMIN_API_ACCESS} element={<PlatformApiSettings upgradeHref={reportingApiUnavailableRedirectTo} />} />
-            <Route path={ROUTE_TENANT_ADMIN_AI_ASSISTANT} element={<AiAssistantSettings upgradeHref={aiAssistantUnavailableRedirectTo ?? reportingApiUnavailableRedirectTo} />} />
-            <Route path={ROUTE_TENANT_ADMIN_AUDIT_LOG} element={<AuditLogTab upgradeHref={reportingApiUnavailableRedirectTo} />} />
+            <Route path={ROUTE_TENANT_ADMIN_INTEGRATIONS} element={<ReportingApiSettings />} />
+            <Route path={ROUTE_TENANT_ADMIN_API_ACCESS} element={<PlatformApiSettings />} />
+            <Route path={ROUTE_TENANT_ADMIN_AI_ASSISTANT} element={<AiAssistantSettings />} />
+            <Route path={ROUTE_TENANT_ADMIN_AUDIT_LOG} element={<AuditLogTab />} />
             <Route path={ROUTE_TENANT_ADMIN_USAGE_LIMITS} element={<UsageLimitsSettings />} />
             <Route path={ROUTE_TENANT_ADMIN_DATA_TRANSFER} element={<DataTransferSettings />} />
           </Route>

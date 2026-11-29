@@ -12,6 +12,7 @@ import { downloadFile } from '@foundation/src/lib/utils/import-export';
 import { FeatureKeys, type FeatureKey } from '@foundation/contracts/plans';
 import { toast } from 'sonner';
 import { mockAuth } from '@foundation/src/test-utils/auth';
+import { UpgradeHrefProvider } from '@foundation/src/contexts/UpgradeHrefContext';
 
 // Mock APIs
 vi.mock('@foundation/src/lib/api/tenant-management-api');
@@ -71,8 +72,10 @@ const renderOrganizationSettings = (upgradeHref?: string) => {
   // The card's writes report through their `meta` toasts: wire the production feedback cache.
   return renderWithQuery(
       <BrowserRouter>
-      <OrganizationSettings upgradeHref={upgradeHref} />
-    </BrowserRouter>,
+        <UpgradeHrefProvider href={upgradeHref}>
+          <OrganizationSettings />
+        </UpgradeHrefProvider>
+      </BrowserRouter>,
     { feedback: true },
   );
 };

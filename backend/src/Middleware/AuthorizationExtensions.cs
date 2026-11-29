@@ -1,6 +1,7 @@
 using Api.Constants;
 using Api.Helpers;
 using Api.Security;
+using Api.Services;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
@@ -195,15 +196,15 @@ public static class AuthorizationExtensions
         // Role = Admin, so here we require that computed Admin membership and deny otherwise. A
         // site-admin without an active session is routed back to /admin via BuildMembershipDenial
         // (BreakGlassExpired); the control-plane path below keeps bare site-admin access.
-        var currentTenant = httpContext.RequestServices.GetService<ICurrentTenant>();
-        if (currentTenant?.HasTenant == true)
+        var currentTenant = httpContext.RequestServices.GetService<IOrgContextAccessor>()?.Current;
+        if (currentTenant is not null)
         {
             if (isTenantAdminMember)
                 return null;
 
             logger.LogWarning(
                 "Admin access denied for user {UserId} on tenant {TenantSlug}: site-admin tenant access requires an active break-glass session",
-                principal.UserId, currentTenant.TenantSlug);
+                principal.UserId, currentTenant.OrgSlug);
             return BuildMembershipDenial(httpContext);
         }
 
