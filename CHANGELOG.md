@@ -8,6 +8,10 @@ orkyo-saas). The format follows [Keep a Changelog](https://keepachangelog.com/en
 
 ## [Unreleased]
 
+> 2.0.0 is tagged and its NuGet and npm packages are published, but it has no Keycloak image:
+> the first release on a new `-orkyo-<major>` line must change `keycloak/**` (see
+> `keycloak/Dockerfile`), and 2.0.0 did not. 2.0.1 is the release to pin.
+
 ### Breaking
 - **`TenantRole` is the only role enum.** `UserRole` is removed; `User.Role`, `Invitation.Role`,
   `InviteUserRequest.Role`, `UpdateUserRoleRequest.Role`, `IInvitationService.InviteAsync` and
