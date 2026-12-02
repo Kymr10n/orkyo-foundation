@@ -13,7 +13,9 @@ import type { Coordinate, DrawingMode, ResourceGeometry } from "@foundation/src/
 import {
   type MouseEvent as ReactMouseEvent,
   type PointerEvent as ReactPointerEvent,
+  type Ref,
   useEffect,
+  useImperativeHandle,
   useRef,
   useState,
   useCallback,
@@ -21,7 +23,7 @@ import {
 import { SpaceShapeSvg } from "./SpaceShapeSvg";
 import { DrawingPreviewSvg } from "./DrawingPreviewSvg";
 import { CanvasInstructions } from "./CanvasInstructions";
-interface SpaceDrawingCanvasProps {
+export interface SpaceDrawingCanvasProps {
   /** Floorplan image URL */
   floorplanUrl?: string;
   /** Floorplan dimensions in pixels */
@@ -61,6 +63,10 @@ interface SpaceDrawingCanvasProps {
   spaceColors?: Record<string, { fill: string; stroke: string }>;
   /** How to scale to fit: 'width' (scroll vertically), 'contain' (fit both) */
   fitMode?: 'width' | 'contain';
+  /** Scale the fit above the image's own size. Off by default: an editor shows real pixels. */
+  upscaleToFit?: boolean;
+  /** The canvas's scroll container, for a caller that drives zoom (see `useAnchoredZoom`). */
+  scrollRef?: Ref<HTMLDivElement>;
   /** Class name for styling */
   className?: string;
 }
@@ -92,6 +98,8 @@ export function SpaceDrawingCanvas({
   zoom = 1,
   spaceColors,
   fitMode = 'width',
+  upscaleToFit = false,
+  scrollRef,
   className,
 }: SpaceDrawingCanvasProps) {
   const [drawingPoints, setDrawingPoints] = useState<Coordinate[]>([]);
@@ -127,6 +135,7 @@ export function SpaceDrawingCanvas({
   const baseScaleRef = useRef<number | null>(null);
   const canvasRef = useRef<HTMLDivElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
+  useImperativeHandle(scrollRef, () => containerRef.current as HTMLDivElement, []);
 
   // Calculate base scale to fit container
   const updateBaseScale = useCallback(() => {
@@ -139,15 +148,16 @@ export function SpaceDrawingCanvas({
 
     if (imageWidth <= 0 || containerWidth <= 50) return;
 
+    const maxScale = upscaleToFit ? Infinity : 1;
     let newScale: number;
     if (fitMode === 'contain' && imageHeight > 0 && containerHeight > 50) {
       // Scale to fit both width and height (for fixed-height containers)
       const scaleX = containerWidth / imageWidth;
       const scaleY = containerHeight / imageHeight;
-      newScale = Math.min(scaleX, scaleY, 1);
+      newScale = Math.min(scaleX, scaleY, maxScale);
     } else {
       // Scale to fit width only (scrollable containers)
-      newScale = Math.min(containerWidth / imageWidth, 1);
+      newScale = Math.min(containerWidth / imageWidth, maxScale);
     }
 
     // Only update if significantly different to avoid layout thrashing
@@ -155,7 +165,7 @@ export function SpaceDrawingCanvas({
       baseScaleRef.current = newScale;
       setBaseScale(newScale);
     }
-  }, [floorplanDimensions, fitMode]);
+  }, [floorplanDimensions, fitMode, upscaleToFit]);
 
   // Update base scale on mount and resize
   useEffect(() => {

@@ -1,4 +1,9 @@
-import { SpaceDrawingCanvas } from "@foundation/src/components/requests/SpaceDrawingCanvas";
+import {
+  SpaceDrawingCanvas,
+  type SpaceDrawingCanvasProps,
+} from "@foundation/src/components/requests/SpaceDrawingCanvas";
+import { ZoomControls } from "@foundation/src/components/requests/plan/ZoomControls";
+import { useAnchoredZoom } from "@foundation/src/hooks/useAnchoredZoom";
 import { Legend } from "@foundation/src/components/ui/Legend";
 import { SPACE_CANVAS_COLORS, SPACE_LEGEND_CELL_CLASS, SPACE_LEGEND_BORDER_CLASS, type SpaceStatus } from "@foundation/src/components/utilization/schedule-colors";
 import { Button } from "@foundation/src/components/ui/button";
@@ -12,7 +17,7 @@ import { getPlacementResourceId } from "@foundation/src/domain/scheduling/reques
 import { usePlaceableTypeKeys } from "@foundation/src/hooks/usePlaceableResources";
 import type { Request } from "@foundation/src/types/requests";
 import { ChevronDown, ChevronUp, GripHorizontal, MapPin } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router";
 
 interface CollapsibleFloorplanProps {
@@ -143,52 +148,47 @@ export function CollapsibleFloorplan({
 
   const fetchError = floorplanError || spacesError;
 
-  // The canvas and its legend, rendered twice: once in the panel and once, larger, in the zoom
-  // dialog. Both views read the same cursor-time colours, so they never disagree.
-  const renderFloorplan = (data: NonNullable<typeof floorplanData>) => (
-    <>
-      <SpaceDrawingCanvas
-        floorplanUrl={data.blobUrl}
-        floorplanDimensions={{
-          width: data.widthPx,
-          height: data.heightPx,
-        }}
-        drawingMode="none"
-        onDrawingComplete={() => {}}
-        onDrawingCancel={() => {}}
-        existingSpaces={spaces.map((space) => ({
+  // The canvas and its legend are shown twice: in the panel and, larger, in the zoom dialog.
+  // Both read the same cursor-time colours, so the two views never disagree.
+  const canvasProps: SpaceDrawingCanvasProps | null = floorplanData
+    ? {
+        floorplanUrl: floorplanData.blobUrl,
+        floorplanDimensions: { width: floorplanData.widthPx, height: floorplanData.heightPx },
+        drawingMode: "none",
+        onDrawingComplete: () => {},
+        onDrawingCancel: () => {},
+        existingSpaces: spaces.map((space) => ({
           id: space.id,
           name: space.name,
           code: space.code,
           geometry: space.geometry,
-        }))}
-        zoom={1}
-        fitMode="contain"
-        spaceColors={spaceColors}
-        className="h-full w-full"
-      />
+        })),
+        fitMode: "contain",
+        spaceColors,
+        className: "h-full w-full",
+      }
+    : null;
 
-      {/* Space status legend */}
-      <Legend
-        className="absolute top-2 right-2 gap-x-3 text-xs text-muted-foreground"
-        items={[
-          {
-            className: `${SPACE_LEGEND_CELL_CLASS.available} ${SPACE_LEGEND_BORDER_CLASS.available}`,
-            label: `Available (${spacesWithGeometry.length - occupiedResourceIds.size})`,
-          },
-          {
-            className: `${SPACE_LEGEND_CELL_CLASS.occupied} ${SPACE_LEGEND_BORDER_CLASS.occupied}`,
-            label: `Occupied (${occupiedResourceIds.size - conflictingResourceIds.size})`,
-          },
-          ...(conflictingResourceIds.size > 0
-            ? [{
-                className: `${SPACE_LEGEND_CELL_CLASS.conflict} ${SPACE_LEGEND_BORDER_CLASS.conflict}`,
-                label: `Conflict (${conflictingResourceIds.size})`,
-              }]
-            : []),
-        ]}
-      />
-    </>
+  const legend = (
+    <Legend
+      className="absolute top-2 right-2 gap-x-3 text-xs text-muted-foreground"
+      items={[
+        {
+          className: `${SPACE_LEGEND_CELL_CLASS.available} ${SPACE_LEGEND_BORDER_CLASS.available}`,
+          label: `Available (${spacesWithGeometry.length - occupiedResourceIds.size})`,
+        },
+        {
+          className: `${SPACE_LEGEND_CELL_CLASS.occupied} ${SPACE_LEGEND_BORDER_CLASS.occupied}`,
+          label: `Occupied (${occupiedResourceIds.size - conflictingResourceIds.size})`,
+        },
+        ...(conflictingResourceIds.size > 0
+          ? [{
+              className: `${SPACE_LEGEND_CELL_CLASS.conflict} ${SPACE_LEGEND_BORDER_CLASS.conflict}`,
+              label: `Conflict (${conflictingResourceIds.size})`,
+            }]
+          : []),
+      ]}
+    />
   );
 
   return (
@@ -233,7 +233,7 @@ export function CollapsibleFloorplan({
               <div className="h-full flex items-center justify-center text-muted-foreground text-sm">
                 Select a site to view floorplan
               </div>
-            ) : !floorplanData ? (
+            ) : !canvasProps ? (
               <div className="h-full flex items-center justify-center text-muted-foreground text-sm">
                 <div className="text-center flex flex-col items-center gap-2">
                   <MapPin className="h-8 w-8 text-muted-foreground/60" aria-hidden />
@@ -258,20 +258,17 @@ export function CollapsibleFloorplan({
                   }
                 }}
               >
-                {renderFloorplan(floorplanData)}
+                <SpaceDrawingCanvas {...canvasProps} />
+                {legend}
               </div>
             )}
           </div>
 
-          {floorplanData && (
+          {canvasProps && (
             <Dialog open={isZoomed} onOpenChange={setIsZoomed}>
               {/* A viewer, not a form: it takes the viewport so details are legible. */}
-              <DialogContent className="h-[90dvh] max-h-[90dvh] w-[95vw] max-w-[95vw] sm:max-w-[95vw] p-4 pt-12">
-                <DialogTitle className="absolute left-4 top-4 text-sm font-medium">Floorplan</DialogTitle>
-                <DialogDescription className="sr-only">
-                  Enlarged floorplan with space status at the time cursor.
-                </DialogDescription>
-                <div className="relative min-h-0 flex-1">{renderFloorplan(floorplanData)}</div>
+              <DialogContent className="h-[90dvh] max-h-[90dvh] w-[95vw] max-w-[95vw] sm:max-w-[95vw] p-4">
+                <ZoomedFloorplan canvasProps={canvasProps} legend={legend} />
               </DialogContent>
             </Dialog>
           )}
@@ -294,5 +291,40 @@ export function CollapsibleFloorplan({
         </>
       )}
     </div>
+  );
+}
+
+/** Largest zoom on top of the screen fit; enough to read a station label on a site plan. */
+const ZOOMED_MAX = 4;
+
+/**
+ * The zoom dialog's body. 100% fits the plan to the dialog, so the starting size follows the
+ * screen; the reader zooms in from there with the buttons, Ctrl/⌘ + wheel or a trackpad pinch.
+ * Its own component so the zoom state starts fresh each time the dialog opens.
+ */
+function ZoomedFloorplan({
+  canvasProps,
+  legend,
+}: {
+  canvasProps: SpaceDrawingCanvasProps;
+  legend: ReactNode;
+}) {
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const zoom = useAnchoredZoom(scrollRef, { min: 1, max: ZOOMED_MAX, wheel: true });
+
+  return (
+    <>
+      <div className="flex items-center gap-4 pr-8">
+        <DialogTitle className="text-sm font-medium">Floorplan</DialogTitle>
+        <DialogDescription className="text-xs">
+          Pinch, or hold Ctrl and scroll, to zoom.
+        </DialogDescription>
+        <ZoomControls zoom={zoom} className="ml-auto" />
+      </div>
+      <div className="relative min-h-0 flex-1">
+        <SpaceDrawingCanvas {...canvasProps} upscaleToFit zoom={zoom.zoom} scrollRef={scrollRef} />
+        {legend}
+      </div>
+    </>
   );
 }

@@ -287,6 +287,23 @@ describe("CollapsibleFloorplan", () => {
       expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     });
 
+    it("zooms in from the screen fit and resets to 100%", () => {
+      renderInRouter(<CollapsibleFloorplan {...defaultProps} />);
+      fireEvent.click(screen.getByRole("button", { name: "Zoom floorplan" }));
+      const dialog = screen.getByRole("dialog");
+
+      // 100% is the screen fit, so there is nothing smaller to zoom out to.
+      expect(within(dialog).getByRole("button", { name: "Zoom out" })).toBeDisabled();
+      expect(within(dialog).getByRole("button", { name: /^Reset zoom/ })).toHaveTextContent("100%");
+
+      fireEvent.click(within(dialog).getByRole("button", { name: "Zoom in" }));
+      fireEvent.click(within(dialog).getByRole("button", { name: "Zoom in" }));
+      expect(within(dialog).getByRole("button", { name: /^Reset zoom/ })).toHaveTextContent("150%");
+
+      fireEvent.click(within(dialog).getByRole("button", { name: /^Reset zoom/ }));
+      expect(within(dialog).getByRole("button", { name: /^Reset zoom/ })).toHaveTextContent("100%");
+    });
+
     it("opens from the keyboard with Enter or Space and ignores other keys", () => {
       renderInRouter(<CollapsibleFloorplan {...defaultProps} />);
       const trigger = screen.getByRole("button", { name: "Zoom floorplan" });

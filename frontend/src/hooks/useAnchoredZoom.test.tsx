@@ -48,4 +48,85 @@ describe('useAnchoredZoom', () => {
     expect(el.scrollLeft).toBe(300);
     expect(el.scrollTop).toBe(162.5);
   });
+
+  it('honours a custom range', () => {
+    const ref = { current: scroller() };
+    const { result } = renderHook(() => useAnchoredZoom(ref, { min: 1, max: 1.5 }));
+
+    expect(result.current.canZoomOut).toBe(false);
+    act(() => result.current.zoomOut());
+    expect(result.current.zoom).toBe(1);
+
+    act(() => result.current.zoomIn());
+    act(() => result.current.zoomIn());
+    act(() => result.current.zoomIn());
+    expect(result.current.zoom).toBe(1.5);
+    expect(result.current.canZoomIn).toBe(false);
+  });
+
+  describe('wheel', () => {
+    /** Wheel travel that multiplies the zoom by `factor`. */
+    const deltaFor = (factor: number) => -Math.log(factor) / 0.002;
+    /** happy-dom's WheelEvent drops the modifier and pointer fields, so they are set directly. */
+    const wheelEvent = ({ deltaY = 0, ...fields }: { deltaY?: number; ctrlKey?: boolean; metaKey?: boolean; clientX?: number; clientY?: number }) => {
+      const event = new WheelEvent('wheel', { cancelable: true, deltaY });
+      for (const [key, value] of Object.entries(fields)) Object.defineProperty(event, key, { value });
+      return event;
+    };
+    const wheel = (el: HTMLElement, init: Parameters<typeof wheelEvent>[0]) => {
+      const event = wheelEvent(init);
+      act(() => {
+        el.dispatchEvent(event);
+      });
+      return event;
+    };
+
+    it('zooms on Ctrl + wheel and keeps the point under the pointer still', () => {
+      const el = scroller();
+      const { result } = renderHook(() => useAnchoredZoom({ current: el }, { wheel: true }));
+
+      const event = wheel(el, { ctrlKey: true, deltaY: deltaFor(2), clientX: 100, clientY: 50 });
+
+      expect(event.defaultPrevented).toBe(true);
+      expect(result.current.zoom).toBe(2);
+      // Under the pointer at 1×: layout point (300, 150). At 2× it is (600, 300), still at (100, 50).
+      expect(el.scrollLeft).toBe(500);
+      expect(el.scrollTop).toBe(250);
+    });
+
+    it('chains wheel events that arrive before a repaint', () => {
+      const el = scroller();
+      const { result } = renderHook(() => useAnchoredZoom({ current: el }, { wheel: true }));
+
+      act(() => {
+        el.dispatchEvent(wheelEvent({ metaKey: true, deltaY: deltaFor(Math.SQRT2), clientX: 100, clientY: 50 }));
+        el.dispatchEvent(wheelEvent({ metaKey: true, deltaY: deltaFor(Math.SQRT2), clientX: 0, clientY: 0 }));
+      });
+
+      expect(result.current.zoom).toBeCloseTo(2);
+      // After the first event, the viewport's top-left sits at layout point (300 - 100/√2, 150 - 50/√2).
+      expect(el.scrollLeft).toBeCloseTo((300 - 100 / Math.SQRT2) * 2);
+      expect(el.scrollTop).toBeCloseTo((150 - 50 / Math.SQRT2) * 2);
+    });
+
+    it('leaves a plain wheel to scroll', () => {
+      const el = scroller();
+      const { result } = renderHook(() => useAnchoredZoom({ current: el }, { wheel: true }));
+
+      const event = wheel(el, { deltaY: 100 });
+
+      expect(event.defaultPrevented).toBe(false);
+      expect(result.current.zoom).toBe(1);
+    });
+
+    it('ignores the wheel unless asked to', () => {
+      const el = scroller();
+      const { result } = renderHook(() => useAnchoredZoom({ current: el }));
+
+      const event = wheel(el, { ctrlKey: true, deltaY: deltaFor(2) });
+
+      expect(event.defaultPrevented).toBe(false);
+      expect(result.current.zoom).toBe(1);
+    });
+  });
 });
