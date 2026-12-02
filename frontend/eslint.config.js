@@ -409,6 +409,8 @@ export default defineConfig(
       // Read-only / per-item-state-machine views.
       'src/components/utilization/ResourceAssignmentDialog.tsx',
       'src/components/utilization/ScheduleSlotDialog.tsx',
+      // Zoomed floorplan: a read-only image viewer with no form.
+      'src/components/utilization/CollapsibleFloorplan.tsx',
       // RawTokenDialog: show-once token view. Was ReportingApiSettings.tsx's; extracted here when
       // the API-access (MCP) token screen needed the same one-time secret reveal, so the exemption
       // covers one shared dialog instead of a copy per token class.

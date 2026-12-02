@@ -2,6 +2,7 @@ import { SpaceDrawingCanvas } from "@foundation/src/components/requests/SpaceDra
 import { Legend } from "@foundation/src/components/ui/Legend";
 import { SPACE_CANVAS_COLORS, SPACE_LEGEND_CELL_CLASS, SPACE_LEGEND_BORDER_CLASS, type SpaceStatus } from "@foundation/src/components/utilization/schedule-colors";
 import { Button } from "@foundation/src/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@foundation/src/components/ui/dialog";
 import { ROUTE_STATIONS_FLOORPLAN } from "@foundation/src/constants/auth";
 import { LoadingSpinner } from "@foundation/src/components/ui/LoadingSpinner";
 import { useFloorplanViewData } from "@foundation/src/hooks/useFloorplan";
@@ -50,6 +51,7 @@ export function CollapsibleFloorplan({
     error: spacesError,
   } = usePlaceableResources(selectedSiteId);
 
+  const [isZoomed, setIsZoomed] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
   const dragStartY = useRef(0);
   const dragStartHeight = useRef(0);
@@ -141,6 +143,54 @@ export function CollapsibleFloorplan({
 
   const fetchError = floorplanError || spacesError;
 
+  // The canvas and its legend, rendered twice: once in the panel and once, larger, in the zoom
+  // dialog. Both views read the same cursor-time colours, so they never disagree.
+  const renderFloorplan = (data: NonNullable<typeof floorplanData>) => (
+    <>
+      <SpaceDrawingCanvas
+        floorplanUrl={data.blobUrl}
+        floorplanDimensions={{
+          width: data.widthPx,
+          height: data.heightPx,
+        }}
+        drawingMode="none"
+        onDrawingComplete={() => {}}
+        onDrawingCancel={() => {}}
+        existingSpaces={spaces.map((space) => ({
+          id: space.id,
+          name: space.name,
+          code: space.code,
+          geometry: space.geometry,
+        }))}
+        zoom={1}
+        fitMode="contain"
+        spaceColors={spaceColors}
+        className="h-full w-full"
+      />
+
+      {/* Space status legend */}
+      <Legend
+        className="absolute top-2 right-2 gap-x-3 text-xs text-muted-foreground"
+        items={[
+          {
+            className: `${SPACE_LEGEND_CELL_CLASS.available} ${SPACE_LEGEND_BORDER_CLASS.available}`,
+            label: `Available (${spacesWithGeometry.length - occupiedResourceIds.size})`,
+          },
+          {
+            className: `${SPACE_LEGEND_CELL_CLASS.occupied} ${SPACE_LEGEND_BORDER_CLASS.occupied}`,
+            label: `Occupied (${occupiedResourceIds.size - conflictingResourceIds.size})`,
+          },
+          ...(conflictingResourceIds.size > 0
+            ? [{
+                className: `${SPACE_LEGEND_CELL_CLASS.conflict} ${SPACE_LEGEND_BORDER_CLASS.conflict}`,
+                label: `Conflict (${conflictingResourceIds.size})`,
+              }]
+            : []),
+        ]}
+      />
+    </>
+  );
+
   return (
     <div className="rounded-xl border bg-card overflow-hidden">
       {/* Header - Always visible */}
@@ -194,51 +244,37 @@ export function CollapsibleFloorplan({
                 </div>
               </div>
             ) : (
-              <div className="h-full w-full relative">
-                <SpaceDrawingCanvas
-                  floorplanUrl={floorplanData.blobUrl}
-                  floorplanDimensions={{
-                    width: floorplanData.widthPx,
-                    height: floorplanData.heightPx,
-                  }}
-                  drawingMode="none"
-                  onDrawingComplete={() => {}}
-                  onDrawingCancel={() => {}}
-                  existingSpaces={spaces.map((space) => ({
-                    id: space.id,
-                    name: space.name,
-                    code: space.code,
-                    geometry: space.geometry,
-                  }))}
-                  zoom={1}
-                  fitMode="contain"
-                  spaceColors={spaceColors}
-                  className="h-full w-full"
-                />
-
-                {/* Space status legend */}
-                <Legend
-                  className="absolute top-2 right-2 gap-x-3 text-xs text-muted-foreground"
-                  items={[
-                    {
-                      className: `${SPACE_LEGEND_CELL_CLASS.available} ${SPACE_LEGEND_BORDER_CLASS.available}`,
-                      label: `Available (${spacesWithGeometry.length - occupiedResourceIds.size})`,
-                    },
-                    {
-                      className: `${SPACE_LEGEND_CELL_CLASS.occupied} ${SPACE_LEGEND_BORDER_CLASS.occupied}`,
-                      label: `Occupied (${occupiedResourceIds.size - conflictingResourceIds.size})`,
-                    },
-                    ...(conflictingResourceIds.size > 0
-                      ? [{
-                          className: `${SPACE_LEGEND_CELL_CLASS.conflict} ${SPACE_LEGEND_BORDER_CLASS.conflict}`,
-                          label: `Conflict (${conflictingResourceIds.size})`,
-                        }]
-                      : []),
-                  ]}
-                />
+              <div
+                role="button"
+                tabIndex={0}
+                aria-label="Zoom floorplan"
+                title="Click to zoom"
+                className="h-full w-full relative cursor-zoom-in rounded-md focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+                onClick={() => setIsZoomed(true)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    setIsZoomed(true);
+                  }
+                }}
+              >
+                {renderFloorplan(floorplanData)}
               </div>
             )}
           </div>
+
+          {floorplanData && (
+            <Dialog open={isZoomed} onOpenChange={setIsZoomed}>
+              {/* A viewer, not a form: it takes the viewport so details are legible. */}
+              <DialogContent className="h-[90dvh] max-h-[90dvh] w-[95vw] max-w-[95vw] sm:max-w-[95vw] p-4 pt-12">
+                <DialogTitle className="absolute left-4 top-4 text-sm font-medium">Floorplan</DialogTitle>
+                <DialogDescription className="sr-only">
+                  Enlarged floorplan with space status at the time cursor.
+                </DialogDescription>
+                <div className="relative min-h-0 flex-1">{renderFloorplan(floorplanData)}</div>
+              </DialogContent>
+            </Dialog>
+          )}
 
           {/* Resize handle */}
           <div
