@@ -19,6 +19,13 @@ orkyo-saas). The format follows [Keep a Changelog](https://keepachangelog.com/en
 ### Removed
 - `pages/TenantSuspendedPage`. Only `TenantApp` rendered it; no product imported it.
 
+### Fixed
+- **Sign In after a demo session reaches Keycloak again.** The ephemeral-session marker the
+  public demo leaves in the tab sent every later sign-in in that tab back to the marketing
+  site, because it was cleared only by a successful bootstrap that the marker itself
+  prevented. On the login route the marker is now cleared and the BFF login proceeds; an ended
+  demo elsewhere still returns to the marketing site.
+
 ## [2.0.1] — 2026-11-29
 
 > This section covers 0.7.0 to 2.0.1. Per-version notes are on the Releases page.

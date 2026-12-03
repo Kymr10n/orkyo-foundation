@@ -41,6 +41,7 @@ import {
   AUTH_EVENTS,
   AUTH_MESSAGES,
   AUTH_ERROR_MESSAGES,
+  ROUTE_LOGIN,
   TENANT_STATUS,
   isPublicPath,
   isBlockedTenantState,
@@ -265,12 +266,18 @@ export const authMachine = setup({
 
       // An ephemeral session (the public demo) has ended: send the visitor back to the
       // marketing site rather than to Keycloak, where they have no credentials to enter.
+      // Not on the login route: arriving there is itself a request to sign in (the marketing
+      // "Sign In" button), so the ended demo must not pre-empt it; the marker goes with the
+      // session it described, or every later sign-in in this tab would bounce to marketing.
       const sessionEnd = sessionEndRedirect();
       if (sessionEnd) {
         // Same boundary as the 401 branch in api-utils: the next demo in this tab starts fresh.
         useSharedDemoStore.getState().setNoticeHidden(false);
-        window.location.replace(sessionEnd);
-        return;
+        if (window.location.pathname !== ROUTE_LOGIN) {
+          window.location.replace(sessionEnd);
+          return;
+        }
+        rememberSessionEndRedirect(null);
       }
 
       const loginEvent = event.type === AUTH_EVENTS.LOGIN
