@@ -8,6 +8,21 @@ orkyo-saas). The format follows [Keep a Changelog](https://keepachangelog.com/en
 
 ## [Unreleased]
 
+### Changed
+- **Frontend: a suspended or deleting organization cannot be entered on its subdomain.**
+  `TenantApp` sends the browser to the apex selector (`/login?auto=1`) when the resolved
+  membership is blocked, instead of rendering a page inside the organization. Reactivation is a
+  product concern: the SaaS selector calls its own control-plane endpoint and sends
+  `AUTH_EVENTS.REACTIVATE`, which `selecting_tenant` still handles. Community never has a blocked
+  organization and is unaffected.
+
+### Removed
+- `pages/TenantSuspendedPage`. Only `TenantApp` rendered it; no product imported it.
+
+## [2.0.1] — 2026-11-29
+
+> This section covers 0.7.0 to 2.0.1. Per-version notes are on the Releases page.
+
 > 2.0.0 is tagged and its NuGet and npm packages are published, but it has no Keycloak image:
 > the first release on a new `-orkyo-<major>` line must change `keycloak/**` (see
 > `keycloak/Dockerfile`), and 2.0.0 did not. 2.0.1 is the release to pin.
@@ -337,5 +352,6 @@ orkyo-saas). The format follows [Keep a Changelog](https://keepachangelog.com/en
 
 Older releases are on the [Releases page](https://github.com/Kymr10n/orkyo-foundation/releases).
 
+[2.0.1]: https://github.com/Kymr10n/orkyo-foundation/releases/tag/v2.0.1
 [0.6.14]: https://github.com/Kymr10n/orkyo-foundation/releases/tag/v0.6.14
 [0.6.13]: https://github.com/Kymr10n/orkyo-foundation/releases/tag/v0.6.13

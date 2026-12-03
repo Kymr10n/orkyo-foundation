@@ -19,7 +19,6 @@ import { RequireTenantAdmin } from '@foundation/src/components/auth/RequireTenan
 import { AppLayout } from '@foundation/src/components/layout/AppLayout';
 import { LoginPage } from '@foundation/src/pages/LoginPage';
 import { TosPage } from '@foundation/src/pages/TosPage';
-import { TenantSuspendedPage } from '@foundation/src/pages/TenantSuspendedPage';
 import { TenantNoAccessPage } from '@foundation/src/pages/TenantNoAccessPage';
 import { ThemeToggle } from '@foundation/src/components/layout/ThemeToggle';
 import { Toaster } from '@foundation/src/components/ui/sonner';
@@ -29,7 +28,8 @@ import { NotFound } from '@foundation/src/components/layout/NotFound';
 import { BreakGlassBanner } from '@foundation/src/components/break-glass/BreakGlassBanner';
 import { SharedDemoBanner } from '@foundation/src/components/layout/SharedDemoBanner';
 import { useAuth } from '@foundation/src/contexts/AuthContext';
-import { AUTH_STAGES, AUTH_EVENTS, ROUTE_ABOUT, ROUTE_ACCOUNT, ROUTE_ASSETS,
+import { goToApex } from '@foundation/src/lib/utils/tenant-navigation';
+import { AUTH_STAGES, AUTH_EVENTS, AUTH_MESSAGES, ROUTE_ABOUT, ROUTE_ACCOUNT, ROUTE_ASSETS,
   ROUTE_CONFIGURATION, ROUTE_HOME, ROUTE_INSIGHTS, ROUTE_INSIGHTS_BOTTLENECKS,
   ROUTE_INSIGHTS_CONFLICTS, ROUTE_INSIGHTS_OVERVIEW, ROUTE_INSIGHTS_UTILIZATION,
   ROUTE_LOGIN, ROUTE_MESSAGES, ROUTE_ORGANIZATION, ROUTE_REQUEST_PLAN, ROUTE_REQUESTS,
@@ -150,6 +150,18 @@ function TenantAppRoutes({
     }
   }, [authStage, send]);
 
+  // Blocked organization (suspended or scheduled for deletion) on its own subdomain —
+  // never entered. The browser goes to the apex selector, where an owner or admin can
+  // reactivate it; apex `/` is the marketing page, `/login?auto=1` loads the SPA (same
+  // reasoning as TenantNoAccessPage). In local dev goToApex falls back to same-origin.
+  const isBlockedTenant =
+    authStage === AUTH_STAGES.SELECTING_TENANT && isBlockedTenantState(membership?.state);
+  useEffect(() => {
+    if (isBlockedTenant) {
+      goToApex('/login?auto=1');
+    }
+  }, [isBlockedTenant]);
+
   // ToS required on a tenant subdomain — show TosPage directly.
   // Without this guard, RequireAuth redirects to /login → login() → BFF login → loop.
   if (authStage === AUTH_STAGES.TOS_REQUIRED) {
@@ -166,17 +178,8 @@ function TenantAppRoutes({
     );
   }
 
-  // Blocked tenant (suspended or scheduled for deletion) on its own subdomain —
-  // show the suspension/restore page directly. The same-origin POST to
-  // /api/tenant/reactivate works here because the backend resolves the tenant
-  // from the subdomain.
-  if (authStage === AUTH_STAGES.SELECTING_TENANT && isBlockedTenantState(membership?.state)) {
-    return (
-      <>
-        <ThemeToggle variant="floating" />
-        <TenantSuspendedPage />
-      </>
-    );
+  if (isBlockedTenant) {
+    return <LoadingSpinner message={AUTH_MESSAGES.REDIRECTING} />;
   }
 
   // Authenticated, but not a member of THIS workspace (or a member of none).
