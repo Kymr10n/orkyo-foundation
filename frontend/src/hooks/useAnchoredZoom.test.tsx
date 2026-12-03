@@ -119,6 +119,20 @@ describe('useAnchoredZoom', () => {
       expect(result.current.zoom).toBe(1);
     });
 
+    it('attaches to a surface that mounts after the hook', () => {
+      // A plan that loads, a dialog that opens: the ref is null on the first render.
+      const ref: { current: HTMLElement | null } = { current: null };
+      const { result, rerender } = renderHook(() => useAnchoredZoom(ref, { wheel: true }));
+      const el = scroller();
+      ref.current = el;
+      rerender();
+
+      const event = wheel(el, { ctrlKey: true, deltaY: deltaFor(2), clientX: 100, clientY: 50 });
+
+      expect(event.defaultPrevented).toBe(true);
+      expect(result.current.zoom).toBe(2);
+    });
+
     it('ignores the wheel unless asked to', () => {
       const el = scroller();
       const { result } = renderHook(() => useAnchoredZoom({ current: el }));
@@ -127,6 +141,71 @@ describe('useAnchoredZoom', () => {
 
       expect(event.defaultPrevented).toBe(false);
       expect(result.current.zoom).toBe(1);
+    });
+  });
+
+  describe('pan', () => {
+    const pointer = (el: HTMLElement, type: string, init: { button?: number; clientX?: number; clientY?: number }) => {
+      const event = new PointerEvent(type, { bubbles: true, cancelable: true, pointerId: 1, ...init });
+      act(() => {
+        el.dispatchEvent(event);
+      });
+      return event;
+    };
+    const contextMenu = (el: HTMLElement) => {
+      const event = new MouseEvent('contextmenu', { bubbles: true, cancelable: true });
+      act(() => {
+        el.dispatchEvent(event);
+      });
+      return event;
+    };
+
+    it('moves the view under a right-button drag and swallows the context menu that follows', () => {
+      const el = scroller();
+      renderHook(() => useAnchoredZoom({ current: el }, { pan: true }));
+
+      pointer(el, 'pointerdown', { button: 2, clientX: 100, clientY: 100 });
+      pointer(el, 'pointermove', { button: 2, clientX: 70, clientY: 120 });
+      expect(el.scrollLeft).toBe(230);
+      expect(el.scrollTop).toBe(80);
+      pointer(el, 'pointerup', { button: 2, clientX: 70, clientY: 120 });
+
+      expect(contextMenu(el).defaultPrevented).toBe(true);
+      // The next right click is an ordinary click again.
+      expect(contextMenu(el).defaultPrevented).toBe(false);
+    });
+
+    it('treats a right click without travel as a click', () => {
+      const el = scroller();
+      renderHook(() => useAnchoredZoom({ current: el }, { pan: true }));
+
+      pointer(el, 'pointerdown', { button: 2, clientX: 100, clientY: 100 });
+      pointer(el, 'pointermove', { button: 2, clientX: 102, clientY: 101 });
+      pointer(el, 'pointerup', { button: 2, clientX: 102, clientY: 101 });
+
+      expect(el.scrollLeft).toBe(200);
+      expect(contextMenu(el).defaultPrevented).toBe(false);
+    });
+
+    it('leaves the left button to the surface', () => {
+      const el = scroller();
+      renderHook(() => useAnchoredZoom({ current: el }, { pan: true }));
+
+      const down = pointer(el, 'pointerdown', { button: 0, clientX: 100, clientY: 100 });
+      pointer(el, 'pointermove', { button: 0, clientX: 50, clientY: 50 });
+
+      expect(down.defaultPrevented).toBe(false);
+      expect(el.scrollLeft).toBe(200);
+    });
+
+    it('does not pan unless asked to', () => {
+      const el = scroller();
+      renderHook(() => useAnchoredZoom({ current: el }));
+
+      pointer(el, 'pointerdown', { button: 2, clientX: 100, clientY: 100 });
+      pointer(el, 'pointermove', { button: 2, clientX: 50, clientY: 50 });
+
+      expect(el.scrollLeft).toBe(200);
     });
   });
 });

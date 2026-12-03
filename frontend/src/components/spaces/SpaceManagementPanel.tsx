@@ -2,6 +2,8 @@ import { CreateSpaceDialog } from "@foundation/src/components/requests/CreateSpa
 import { PlaceDrawnShapeDialog } from "@foundation/src/components/spaces/PlaceDrawnShapeDialog";
 import { FloorplanUploadDialog } from "@foundation/src/components/requests/FloorplanUploadDialog";
 import { SpaceDrawingCanvas } from "@foundation/src/components/requests/SpaceDrawingCanvas";
+import { ZoomControls } from "@foundation/src/components/requests/plan/ZoomControls";
+import { useAnchoredZoom } from "@foundation/src/hooks/useAnchoredZoom";
 import { Button } from "@foundation/src/components/ui/button";
 import { Separator } from "@foundation/src/components/ui/separator";
 import { deleteFloorplan, type FloorplanMetadata } from "@foundation/src/lib/api/floorplan-api";
@@ -34,10 +36,8 @@ import {
   Square,
   Trash2,
   Upload,
-  ZoomIn,
-  ZoomOut,
 } from "lucide-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { ConfirmDialog } from "@foundation/src/components/ui/ConfirmDialog";
 import { ResourceEditDialog } from "@foundation/src/components/resources/ResourceEditDialog";
@@ -106,7 +106,11 @@ export function SpaceManagementPanel({
     setMetadata: setFloorplanMetadata,
     clear: clearFloorplan,
   } = useSiteFloorplan(siteId);
-  const [zoom, setZoom] = useState(1);
+  // The canvas is the one scroll owner of the plan; zoom stays anchored on what the reader looks
+  // at (buttons, Ctrl/⌘ + wheel, trackpad pinch) and a right-button drag moves the view — the
+  // same control the planner and the utilization view use.
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const zoomControl = useAnchoredZoom(scrollRef, { min: 0.5, max: 3, wheel: true, pan: true });
   const [drawingMode, setDrawingMode] = useState<DrawingMode>("none");
   const [drawnGeometry, setDrawnGeometry] = useState<ResourceGeometry | null>(
     null,
@@ -155,18 +159,6 @@ export function SpaceManagementPanel({
     } finally {
       setIsDeletingFloorplan(false);
     }
-  };
-
-  const handleZoomIn = () => {
-    setZoom((prev) => Math.min(prev + 0.25, 3));
-  };
-
-  const handleZoomOut = () => {
-    setZoom((prev) => Math.max(prev - 0.25, 0.5));
-  };
-
-  const handleZoomReset = () => {
-    setZoom(1);
   };
 
   // Resources of the armed type that exist here but carry no shape — registered from an import
@@ -303,11 +295,14 @@ export function SpaceManagementPanel({
   const floorplanUrl = floorplanMetadata ? floorplanBlobUrl : null;
 
   return (
-    <div className={cn("flex h-full", className)}>
-      {/* Floorplan Panel */}
-      <div className="flex-1 flex flex-col bg-card rounded-lg border">
-        {/* Header with controls */}
-        <div className="flex items-center justify-between p-4 border-b">
+    <div className={cn("flex h-full min-w-0", className)}>
+      {/* Floorplan Panel. min-w-0/min-h-0 + overflow-hidden: a flex item's minimum size is
+          otherwise its content, and the content here is the zoomed plan — the panel would grow
+          with every zoom step instead of letting the canvas scroll. */}
+      <div className="min-w-0 min-h-0 flex-1 flex flex-col overflow-hidden bg-card rounded-lg border">
+        {/* Header with controls. The tool groups wrap on a narrow panel: a toolbar that
+            overflows takes the zoom controls out of reach, and the page clips sideways. */}
+        <div className="flex flex-wrap items-center justify-between gap-2 p-4 border-b">
           <div className="flex items-center gap-2">
             <MapPin className="h-5 w-5 text-muted-foreground" />
             <h2 className="font-semibold">Floorplan</h2>
@@ -315,7 +310,7 @@ export function SpaceManagementPanel({
               <span className="text-xs font-medium text-primary">Editing</span>
             )}
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             {floorplanMetadata ? (
               <>
                 {!isPhone && (
@@ -418,35 +413,7 @@ export function SpaceManagementPanel({
                 <Separator orientation="vertical" className="h-6" />
                 </>
                 )}
-                <div className="flex items-center gap-1">
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    onClick={handleZoomOut}
-                    disabled={zoom <= 0.5}
-                    aria-label="Zoom out"
-                  >
-                    <ZoomOut className="h-4 w-4" />
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={handleZoomReset}
-                    className="min-w-[3rem] h-8 text-xs"
-                    title="Reset zoom to 100%"
-                  >
-                    {Math.round(zoom * 100)}%
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    onClick={handleZoomIn}
-                    disabled={zoom >= 3}
-                    aria-label="Zoom in"
-                  >
-                    <ZoomIn className="h-4 w-4" />
-                  </Button>
-                </div>
+                <ZoomControls zoom={zoomControl} />
               </>
             ) : (
               <Button onClick={() => setUploadDialogOpen(true)} size="sm" disabled={!canEdit}>
@@ -457,21 +424,25 @@ export function SpaceManagementPanel({
           </div>
         </div>
 
-        {/* Canvas */}
+        {/* Canvas. This wrapper is bounded (min-h-0) and does not scroll: the canvas inside is
+            the scroll owner, so its scrollbars stay in view at every zoom and the anchored
+            zoom moves the right offsets. */}
         <div
           className={cn(
-            "flex-1 overflow-auto p-4",
+            "flex min-h-0 min-w-0 flex-1 p-4",
             editEnabled && "ring-2 ring-inset ring-primary rounded-md",
           )}
         >
           {floorplanMetadata ? (
             <SpaceDrawingCanvas
+              className="min-h-0 min-w-0 flex-1"
+              scrollRef={scrollRef}
               floorplanUrl={floorplanUrl || undefined}
               floorplanDimensions={{
                 width: floorplanMetadata.widthPx,
                 height: floorplanMetadata.heightPx,
               }}
-              zoom={zoom}
+              zoom={zoomControl.zoom}
               drawingMode={drawingMode}
               onDrawingComplete={handleDrawingComplete}
               onDrawingCancel={handleCancelDrawing}

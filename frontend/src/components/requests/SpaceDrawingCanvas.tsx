@@ -233,6 +233,10 @@ export function SpaceDrawingCanvas({
   };
 
   const handlePointerDown = (e: ReactPointerEvent<HTMLDivElement>) => {
+    // Only the primary button edits: a right press opens the context menu or, dragged, moves
+    // the view (useAnchoredZoom's pan), and must never start a move or a resize.
+    if (e.button !== 0) return;
+
     // Check for resize handle click (handles only render while editing)
     if (editEnabled) {
       const target = e.target as HTMLElement;

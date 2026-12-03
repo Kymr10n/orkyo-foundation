@@ -310,14 +310,14 @@ function ZoomedFloorplan({
   legend: ReactNode;
 }) {
   const scrollRef = useRef<HTMLDivElement>(null);
-  const zoom = useAnchoredZoom(scrollRef, { min: 1, max: ZOOMED_MAX, wheel: true });
+  const zoom = useAnchoredZoom(scrollRef, { min: 1, max: ZOOMED_MAX, wheel: true, pan: true });
 
   return (
     <>
       <div className="flex items-center gap-4 pr-8">
         <DialogTitle className="text-sm font-medium">Floorplan</DialogTitle>
         <DialogDescription className="text-xs">
-          Pinch, or hold Ctrl and scroll, to zoom.
+          Pinch, or hold Ctrl and scroll, to zoom. Drag with the right mouse button to move.
         </DialogDescription>
         <ZoomControls zoom={zoom} className="ml-auto" />
       </div>

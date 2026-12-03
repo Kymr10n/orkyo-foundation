@@ -28,20 +28,40 @@ interface AnchoredZoomOptions {
    * Ctrl + wheel, so this also gives pinch zoom. A plain wheel still scrolls.
    */
   wheel?: boolean;
+  /**
+   * Move the view by dragging with the right or middle mouse button. The left button stays with
+   * the surface (drawing, moving a shape, selecting). A right click that does not move still
+   * opens the context menu; one that dragged does not.
+   */
+  pan?: boolean;
 }
+
+/** Pointer travel below which a right-button press is a click, not a drag. */
+const PAN_THRESHOLD_PX = 4;
 
 /**
  * Zoom for a scaled surface inside a scroll container, kept anchored on what the reader was
  * looking at: the viewport centre for the buttons, the pointer for the wheel. A CSS scale grows
  * from the top-left corner, so without a correction the viewport lands somewhere else entirely
  * on a tall plan; the scroll offset is moved on purpose, in a layout effect, before the new
- * scale paints.
+ * scale paints. With `pan`, the same container moves under a right- or middle-button drag, so
+ * every zoomable surface navigates the same way.
  */
 export function useAnchoredZoom(
   scrollRef: RefObject<HTMLElement | null>,
-  { min = ZOOM_MIN, max = ZOOM_MAX, wheel = false }: AnchoredZoomOptions = {},
+  { min = ZOOM_MIN, max = ZOOM_MAX, wheel = false, pan = false }: AnchoredZoomOptions = {},
 ): AnchoredZoom {
   const [zoom, setZoom] = useState(1);
+  // The element behind the ref, as state: the surface often mounts after the hook (a plan that
+  // loads, a dialog that opens), and an effect keyed on a ref would run once against null and
+  // never attach its listeners. Re-read on every commit; setting the same element is a no-op.
+  const [el, setEl] = useState<HTMLElement | null>(null);
+  // On purpose without deps: the ref's content is not reactive, and setting an unchanged
+  // element does not re-render, so there is no update chain.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useLayoutEffect(() => {
+    setEl(scrollRef.current);
+  });
   // The zoom the next anchor is measured against. Updated eagerly so several wheel events in
   // one frame chain off each other instead of all starting from the last rendered zoom.
   const zoomRef = useRef(1);
@@ -85,7 +105,6 @@ export function useAnchoredZoom(
   }, [scrollRef, zoom]);
 
   useEffect(() => {
-    const el = scrollRef.current;
     if (!wheel || !el) return;
     const onWheel = (e: WheelEvent) => {
       if (!e.ctrlKey && !e.metaKey) return;
@@ -99,7 +118,60 @@ export function useAnchoredZoom(
     };
     el.addEventListener("wheel", onWheel, { passive: false });
     return () => el.removeEventListener("wheel", onWheel);
-  }, [scrollRef, wheel, applyZoom]);
+  }, [el, wheel, applyZoom]);
+
+  useEffect(() => {
+    if (!pan || !el) return;
+    let drag: { x: number; y: number; left: number; top: number; moved: boolean } | null = null;
+    // Set when a drag ends on the right button: the contextmenu event that follows is swallowed.
+    let suppressMenu = false;
+
+    const onPointerDown = (e: PointerEvent) => {
+      if (e.button !== 1 && e.button !== 2) return;
+      drag = { x: e.clientX, y: e.clientY, left: el.scrollLeft, top: el.scrollTop, moved: false };
+      // The middle button would otherwise start the browser's autoscroll.
+      e.preventDefault();
+      el.setPointerCapture?.(e.pointerId);
+    };
+    const onPointerMove = (e: PointerEvent) => {
+      if (!drag) return;
+      const dx = e.clientX - drag.x;
+      const dy = e.clientY - drag.y;
+      if (!drag.moved && Math.hypot(dx, dy) < PAN_THRESHOLD_PX) return;
+      drag.moved = true;
+      el.style.cursor = "grabbing";
+      el.scrollLeft = drag.left - dx;
+      el.scrollTop = drag.top - dy;
+    };
+    const onPointerEnd = (e: PointerEvent) => {
+      if (!drag) return;
+      suppressMenu = drag.moved && e.button === 2;
+      drag = null;
+      el.style.cursor = "";
+      el.releasePointerCapture?.(e.pointerId);
+    };
+    const onContextMenu = (e: MouseEvent) => {
+      if (!suppressMenu) return;
+      suppressMenu = false;
+      e.preventDefault();
+      e.stopPropagation();
+    };
+
+    el.addEventListener("pointerdown", onPointerDown);
+    el.addEventListener("pointermove", onPointerMove);
+    el.addEventListener("pointerup", onPointerEnd);
+    el.addEventListener("pointercancel", onPointerEnd);
+    // Capture phase: the surface's own contextmenu handler must not see a drag's menu event.
+    el.addEventListener("contextmenu", onContextMenu, true);
+    return () => {
+      el.removeEventListener("pointerdown", onPointerDown);
+      el.removeEventListener("pointermove", onPointerMove);
+      el.removeEventListener("pointerup", onPointerEnd);
+      el.removeEventListener("pointercancel", onPointerEnd);
+      el.removeEventListener("contextmenu", onContextMenu, true);
+      el.style.cursor = "";
+    };
+  }, [el, pan]);
 
   return {
     zoom,
