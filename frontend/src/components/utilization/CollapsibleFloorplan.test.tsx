@@ -1,4 +1,4 @@
-import { screen, fireEvent } from "@testing-library/react";
+import { screen, fireEvent, within } from "@testing-library/react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { CollapsibleFloorplan } from "./CollapsibleFloorplan";
 import type { Request } from "@foundation/src/types/requests";
@@ -26,6 +26,15 @@ vi.mock("@foundation/src/hooks/useSpaces", () => ({
   useSpaces: () => mockSpaces,
 }));
 
+const mockPlaceable = vi.hoisted(() => ({
+  data: undefined as unknown[] | undefined,
+  error: null as unknown,
+}));
+vi.mock("@foundation/src/hooks/usePlaceableResources", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  usePlaceableResources: () => mockPlaceable,
+}));
+
 describe("CollapsibleFloorplan", () => {
   const defaultProps = {
     isCollapsed: false,
@@ -45,6 +54,8 @@ describe("CollapsibleFloorplan", () => {
     mockSpaces.data = [];
     mockSpaces.isLoading = false;
     mockSpaces.error = null;
+    mockPlaceable.data = undefined;
+    mockPlaceable.error = null;
   });
 
   it("renders header with Floorplan title", () => {
@@ -245,6 +256,73 @@ describe("CollapsibleFloorplan", () => {
       expect(
         screen.queryByText("No floorplan uploaded for this site"),
       ).not.toBeInTheDocument();
+    });
+  });
+
+  describe("zoom", () => {
+    beforeEach(() => {
+      useSiteStore.setState({ selectedSiteId: "site-1" });
+      mockFloorplan.data = { blobUrl: "blob:floorplan", widthPx: 800, heightPx: 600 };
+      mockPlaceable.data = [
+        {
+          id: "space-1",
+          name: "Bay 1",
+          code: "B1",
+          geometry: { type: "rectangle", coordinates: [{ x: 0, y: 0 }, { x: 100, y: 100 }] },
+        },
+      ];
+    });
+
+    it("opens an enlarged floorplan on click and closes it with the X", () => {
+      renderInRouter(<CollapsibleFloorplan {...defaultProps} />);
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+
+      fireEvent.click(screen.getByRole("button", { name: "Zoom floorplan" }));
+
+      const dialog = screen.getByRole("dialog");
+      expect(within(dialog).getByText("Floorplan")).toBeInTheDocument();
+      expect(within(dialog).getByText("Available (1)")).toBeInTheDocument();
+
+      fireEvent.click(within(dialog).getByRole("button", { name: "Close" }));
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    });
+
+    it("zooms in from the screen fit and resets to 100%", () => {
+      renderInRouter(<CollapsibleFloorplan {...defaultProps} />);
+      fireEvent.click(screen.getByRole("button", { name: "Zoom floorplan" }));
+      const dialog = screen.getByRole("dialog");
+
+      // 100% is the screen fit, so there is nothing smaller to zoom out to.
+      expect(within(dialog).getByRole("button", { name: "Zoom out" })).toBeDisabled();
+      expect(within(dialog).getByRole("button", { name: /^Reset zoom/ })).toHaveTextContent("100%");
+
+      fireEvent.click(within(dialog).getByRole("button", { name: "Zoom in" }));
+      fireEvent.click(within(dialog).getByRole("button", { name: "Zoom in" }));
+      expect(within(dialog).getByRole("button", { name: /^Reset zoom/ })).toHaveTextContent("150%");
+
+      fireEvent.click(within(dialog).getByRole("button", { name: /^Reset zoom/ }));
+      expect(within(dialog).getByRole("button", { name: /^Reset zoom/ })).toHaveTextContent("100%");
+    });
+
+    it("opens from the keyboard with Enter or Space and ignores other keys", () => {
+      renderInRouter(<CollapsibleFloorplan {...defaultProps} />);
+      const trigger = screen.getByRole("button", { name: "Zoom floorplan" });
+
+      fireEvent.keyDown(trigger, { key: "a" });
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+
+      fireEvent.keyDown(trigger, { key: "Enter" });
+      expect(screen.getByRole("dialog")).toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", { name: "Close" }));
+
+      fireEvent.keyDown(trigger, { key: " " });
+      expect(screen.getByRole("dialog")).toBeInTheDocument();
+    });
+
+    it("offers no zoom when no floorplan exists", () => {
+      mockFloorplan.data = null;
+      renderInRouter(<CollapsibleFloorplan {...defaultProps} />);
+      expect(screen.queryByRole("button", { name: "Zoom floorplan" })).not.toBeInTheDocument();
     });
   });
 });

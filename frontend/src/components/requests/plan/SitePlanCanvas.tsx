@@ -150,7 +150,7 @@ export function SitePlanCanvas({
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
   // Structure-view zoom only. Timeline view has no card zoom: the scale selector IS its zoom.
-  const zoomControl = useAnchoredZoom(scrollRef);
+  const zoomControl = useAnchoredZoom(scrollRef, { pan: true });
   const { zoom } = zoomControl;
 
   // The scroller's inner width, so the timeline can stretch to fill it (fit-to-width, with the

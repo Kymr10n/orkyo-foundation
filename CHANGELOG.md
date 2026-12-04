@@ -8,6 +8,42 @@ orkyo-saas). The format follows [Keep a Changelog](https://keepachangelog.com/en
 
 ## [Unreleased]
 
+### Added
+- **Utilization: the floorplan preview zooms.** A click on the floorplan panel opens it
+  enlarged; 100 % fits the screen, and the reader zooms in to 400 % with the buttons, Ctrl/⌘ +
+  wheel or a trackpad pinch, anchored on the pointer, and moves the view with a right-button
+  drag.
+
+### Changed
+- **Frontend: a suspended or deleting organization cannot be entered on its subdomain.**
+  `TenantApp` sends the browser to the apex selector (`/login?auto=1`) when the resolved
+  membership is blocked, instead of rendering a page inside the organization. Reactivation is a
+  product concern: the SaaS selector calls its own control-plane endpoint and sends
+  `AUTH_EVENTS.REACTIVATE`, which `selecting_tenant` still handles. Community never has a blocked
+  organization and is unaffected.
+
+### Removed
+- `pages/TenantSuspendedPage`. Only `TenantApp` rendered it; no product imported it.
+
+### Fixed
+- **Stations → Floorplan: the plan can be zoomed out and moved again.** The tab's zoom controls
+  sat in a toolbar that did not wrap, so on a narrow panel they were cut off, and the plan grew
+  the page instead of scrolling inside its own viewport, so its scrollbars were below the fold.
+  The toolbar wraps, the canvas is the one scroll owner, and the zoom is the shared anchored
+  control of the planner and the utilization view: buttons, Ctrl/⌘ + wheel and trackpad pinch,
+  kept on what the reader looks at. On the floorplan tab and in the utilization zoom dialog a
+  drag with the right or middle mouse button moves the view; a right click without travel
+  still opens the context menu. The canvas edits with the primary button only.
+- **Sign In after a demo session reaches Keycloak again.** The ephemeral-session marker the
+  public demo leaves in the tab sent every later sign-in in that tab back to the marketing
+  site, because it was cleared only by a successful bootstrap that the marker itself
+  prevented. On the login route the marker is now cleared and the BFF login proceeds; an ended
+  demo elsewhere still returns to the marketing site.
+
+## [2.0.1] — 2026-11-29
+
+> This section covers 0.7.0 to 2.0.1. Per-version notes are on the Releases page.
+
 > 2.0.0 is tagged and its NuGet and npm packages are published, but it has no Keycloak image:
 > the first release on a new `-orkyo-<major>` line must change `keycloak/**` (see
 > `keycloak/Dockerfile`), and 2.0.0 did not. 2.0.1 is the release to pin.
@@ -337,5 +373,6 @@ orkyo-saas). The format follows [Keep a Changelog](https://keepachangelog.com/en
 
 Older releases are on the [Releases page](https://github.com/Kymr10n/orkyo-foundation/releases).
 
+[2.0.1]: https://github.com/Kymr10n/orkyo-foundation/releases/tag/v2.0.1
 [0.6.14]: https://github.com/Kymr10n/orkyo-foundation/releases/tag/v0.6.14
 [0.6.13]: https://github.com/Kymr10n/orkyo-foundation/releases/tag/v0.6.13

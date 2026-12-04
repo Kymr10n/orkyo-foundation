@@ -68,6 +68,7 @@ vi.mock('@foundation/src/constants/auth', () => ({
     DEFAULT: 'default sign-in failed message',
   },
   PUBLIC_PATHS: ['/signup', '/create-account'],
+  ROUTE_LOGIN: '/login',
   isPublicPath: (pathname: string) =>
     ['/signup', '/create-account'].some((p) => pathname === p || pathname.startsWith(`${p}/`)),
   TENANT_STATUS: {
@@ -766,6 +767,20 @@ describe('performLogin (redirecting_login entry)', () => {
     // The notice choice ends with the demo session; the next demo in this tab starts fresh.
     expect(useSharedDemoStore.getState().noticeHidden).toBe(false);
     sessionStorage.clear();
+    actor.stop();
+  });
+
+  it('on the login route, an ended demo session does not pre-empt a new sign-in', async () => {
+    // The marketing "Sign In" button lands here; the visitor is asking for Keycloak, so the
+    // ephemeral marker of the demo that ended in this tab is cleared instead of honoured.
+    setLocation({ pathname: '/login', href: 'http://localhost:5173/login' });
+    rememberSessionEndRedirect('demo');
+    const actor = createActor(machineWithOutput({ kind: 'empty' }));
+    actor.start();
+
+    await waitFor(actor, (s) => s.value === 'redirecting_login', { timeout: 2000 });
+    expect(locationReplace.mock.calls[0]?.[0]).toContain('/api/auth/bff/login?returnTo=');
+    expect(sessionEndRedirect()).toBeNull();
     actor.stop();
   });
 

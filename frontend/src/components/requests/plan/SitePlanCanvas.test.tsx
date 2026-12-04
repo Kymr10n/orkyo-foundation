@@ -527,7 +527,7 @@ describe("SitePlanCanvas — structure-view zoom", () => {
     const { container } = renderCanvas({ view: "structure" });
     await screen.findByText("Contract One");
     await userEvent.click(screen.getByRole("button", { name: "Zoom in" }));
-    await userEvent.click(screen.getByRole("button", { name: "Reset zoom" }));
+    await userEvent.click(screen.getByRole("button", { name: /^Reset zoom/ }));
     expect(container.querySelector<HTMLElement>('[style*="scale("]')!.style.transform).toBe("scale(1)");
   });
 

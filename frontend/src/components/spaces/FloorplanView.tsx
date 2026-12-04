@@ -45,8 +45,11 @@ export function FloorplanView() {
         <PlaceableTransfer key={t.id} resourceType={t} resources={placeableResources} />
       ))}
       {selectedSiteId ? (
-        <div className="h-full flex flex-col">
-          <SpaceManagementPanel siteId={selectedSiteId} className="flex-1" />
+        <div className="flex h-full min-h-0 flex-col overflow-hidden">
+          {/* Bounded like the planner (RequestPlanPage): the page owns no scrolling of the plan,
+              the canvas does, so its scrollbars and zoom controls stay in view. h-full, not
+              flex-1: PageTabs renders its tab panel as a plain block, not a flex container. */}
+          <SpaceManagementPanel siteId={selectedSiteId} className="min-h-0 flex-1" />
         </div>
       ) : (
         <div className="rounded-2xl border bg-card p-6">

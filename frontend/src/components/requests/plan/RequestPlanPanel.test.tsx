@@ -520,7 +520,7 @@ describe("RequestPlanPanel", () => {
     // 0.5 is the floor; the control disables rather than letting the plan shrink to nothing.
     await waitFor(() => expect(zoomOut).toBeDisabled());
 
-    await userEvent.click(screen.getByRole("button", { name: "Reset zoom" }));
+    await userEvent.click(screen.getByRole("button", { name: /^Reset zoom/ }));
     await waitFor(() => expect(zoomOut).toBeEnabled());
 
     const zoomIn = screen.getByRole("button", { name: "Zoom in" });

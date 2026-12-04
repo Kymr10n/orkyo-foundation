@@ -73,7 +73,7 @@ export function RequestPlanPanel({
 
   const surfaceRef = useRef<HTMLDivElement | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
-  const zoomControl = useAnchoredZoom(scrollRef);
+  const zoomControl = useAnchoredZoom(scrollRef, { pan: true });
   const { zoom } = zoomControl;
 
   const { data, isLoading, error } = useRequestPlan(requestId);

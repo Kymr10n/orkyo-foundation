@@ -1,5 +1,6 @@
 /** @jsxImportSource react */
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { createRef } from 'react';
 import { fireEvent, render } from '@testing-library/react';
 import { SpaceDrawingCanvas } from './SpaceDrawingCanvas';
 import type { ResourceGeometry } from '@foundation/src/types/geometry';
@@ -102,5 +103,39 @@ describe('SpaceDrawingCanvas — press, hold, release', () => {
     fireEvent.pointerUp(canvas, { clientX: 140, clientY: 130 });
 
     expect(onSpaceMove).not.toHaveBeenCalled();
+  });
+});
+
+describe('SpaceDrawingCanvas — fit', () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  /** A container with 800×600 usable after the 32 px padding allowance, around a 400×300 plan. */
+  function renderFitted(props: Partial<React.ComponentProps<typeof SpaceDrawingCanvas>> = {}) {
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(832);
+    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(632);
+    const { container } = renderCanvas({
+      floorplanDimensions: { width: 400, height: 300 },
+      fitMode: 'contain',
+      ...props,
+    });
+    const scroller = container.firstElementChild as HTMLElement;
+    return { scroller, sized: scroller.firstElementChild as HTMLElement };
+  }
+
+  it('never scales above the image size by default', () => {
+    const { sized } = renderFitted();
+    expect(sized.style.width).toBe('400px');
+  });
+
+  it('scales up to the container when asked to', () => {
+    const { sized } = renderFitted({ upscaleToFit: true });
+    expect(sized.style.width).toBe('800px');
+    expect(sized.style.height).toBe('600px');
+  });
+
+  it('hands the scroll container to the caller', () => {
+    const scrollRef = createRef<HTMLDivElement>();
+    const { scroller } = renderFitted({ scrollRef });
+    expect(scrollRef.current).toBe(scroller);
   });
 });

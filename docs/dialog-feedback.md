@@ -25,7 +25,8 @@ central `MutationCache` do it once, in one place.
   - Shared assignment editor: `CriterionAssignmentEditor`.
   - List pickers: `ResourceGroupMembersEditor`.
   - Read-only or per-item state-machine views: `ResourceAssignmentDialog`, `ScheduleSlotDialog`,
-    `RawTokenDialog` in `api-tokens/token-ui.tsx`, and the feedback detail view in `FeedbackTab`.
+    `RawTokenDialog` in `api-tokens/token-ui.tsx`, the feedback detail view in `FeedbackTab`, and
+    the zoomed floorplan in `CollapsibleFloorplan`.
   - Compound sub-forms and special flows: `FeedbackButton`, `PasswordSection`, `PresetSettings`,
     `ImportExportDialog` and `FloorplanUploadDialog`.
 

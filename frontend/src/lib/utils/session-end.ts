@@ -20,7 +20,8 @@ import { getApexOrigin } from "./tenant-navigation";
  * (polls, the page's own queries), and each handler must reach the same answer — a single-use
  * marker let the first 401 head for the marketing site and the next one override it with the
  * login flow. The next successful bootstrap sets or clears the flag, which is the one place the
- * tab learns what kind of session it holds, so a later real login is unaffected.
+ * tab learns what kind of session it holds. A sign-in started on the login route clears it too:
+ * that visitor is asking for Keycloak, and the demo the flag described is over.
  *
  * Deliberately generic: foundation knows "this session came through a secondary client and is
  * therefore ephemeral", not "this is the SaaS demo". Community never sets it.

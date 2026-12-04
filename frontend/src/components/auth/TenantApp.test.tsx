@@ -57,8 +57,10 @@ vi.mock("@foundation/src/pages/MessagesPage", () => ({
 vi.mock("@foundation/src/components/layout/ThemeToggle", () => ({
   ThemeToggle: () => null,
 }));
-vi.mock("@foundation/src/pages/TenantSuspendedPage", () => ({
-  TenantSuspendedPage: () => <div data-testid="tenant-suspended-page">Suspended</div>,
+const mockGoToApex = vi.fn();
+vi.mock("@foundation/src/lib/utils/tenant-navigation", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  goToApex: (path: string) => mockGoToApex(path),
 }));
 vi.mock("@foundation/src/pages/TenantNoAccessPage", () => ({
   TenantNoAccessPage: () => <div data-testid="tenant-no-access-page">No access</div>,
@@ -105,6 +107,7 @@ function renderAt(path: string) {
 describe("TenantApp", () => {
   beforeEach(() => {
     sessionStorage.clear();
+    mockGoToApex.mockClear();
     vi.mocked(useAuth).mockReturnValue(authState());
   });
 
@@ -170,15 +173,18 @@ describe("TenantApp", () => {
     expect(mockSend).not.toHaveBeenCalledWith({ type: AUTH_EVENTS.LOGIN });
   });
 
-  // ── Suspended tenant on subdomain ───────────────────────────────────────
+  // ── Blocked tenant on subdomain: never entered, bounced to the apex selector ──
 
-  it("renders TenantSuspendedPage when selecting_tenant with suspended membership", () => {
+  it.each([
+    ["suspended", TENANT_STATUS.SUSPENDED],
+    ["deleting", TENANT_STATUS.DELETING],
+  ])("sends a %s organization to the apex selector instead of rendering it", (_label, state) => {
     vi.mocked(useAuth).mockReturnValue(
       authState({
         authStage: AUTH_STAGES.SELECTING_TENANT,
         membership: {
           slug: "the-goo-factory",
-          state: TENANT_STATUS.SUSPENDED,
+          state,
           canReactivate: true,
           suspensionReason: "inactivity",
         },
@@ -187,28 +193,12 @@ describe("TenantApp", () => {
 
     renderAt("/");
 
-    expect(screen.getByTestId("tenant-suspended-page")).toBeInTheDocument();
+    expect(mockGoToApex).toHaveBeenCalledWith("/login?auto=1");
+    expect(screen.getByText("Redirecting…")).toBeInTheDocument();
+    expect(screen.queryByTestId("app-layout")).not.toBeInTheDocument();
   });
 
-  it("renders TenantSuspendedPage when selecting_tenant with deleting membership", () => {
-    vi.mocked(useAuth).mockReturnValue(
-      authState({
-        authStage: AUTH_STAGES.SELECTING_TENANT,
-        membership: {
-          slug: "the-goo-factory",
-          state: TENANT_STATUS.DELETING,
-          canReactivate: true,
-          suspensionReason: "inactivity",
-        },
-      }),
-    );
-
-    renderAt("/");
-
-    expect(screen.getByTestId("tenant-suspended-page")).toBeInTheDocument();
-  });
-
-  it("does not render TenantSuspendedPage when selecting_tenant with active membership", () => {
+  it("does not bounce when selecting_tenant with active membership", () => {
     vi.mocked(useAuth).mockReturnValue(
       authState({
         authStage: AUTH_STAGES.SELECTING_TENANT,
@@ -221,7 +211,7 @@ describe("TenantApp", () => {
 
     renderAt("/");
 
-    expect(screen.queryByTestId("tenant-suspended-page")).not.toBeInTheDocument();
+    expect(mockGoToApex).not.toHaveBeenCalled();
     expect(screen.queryByTestId("tenant-no-access-page")).not.toBeInTheDocument();
   });
 

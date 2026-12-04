@@ -11,8 +11,11 @@ import { join } from 'node:path';
  * never as a `max-w-*` string, so any string literal here is by definition a new hardcoded width.
  */
 
-/** A command palette is a search surface, not a form; its width follows the cmdk convention. */
-const ALLOWED = ['components/layout/CommandPalette.tsx'];
+/**
+ * A command palette is a search surface, not a form; its width follows the cmdk convention.
+ * The zoomed floorplan is an image viewer that takes the viewport, so no form width applies.
+ */
+const ALLOWED = ['components/layout/CommandPalette.tsx', 'components/utilization/CollapsibleFloorplan.tsx'];
 
 const SRC = join(__dirname, '..', '..');
 
