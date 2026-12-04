@@ -8,6 +8,8 @@ orkyo-saas). The format follows [Keep a Changelog](https://keepachangelog.com/en
 
 ## [Unreleased]
 
+## [2.1.0] — 2026-12-04
+
 ### Added
 - **Utilization: the floorplan preview zooms.** A click on the floorplan panel opens it
   enlarged; 100 % fits the screen, and the reader zooms in to 400 % with the buttons, Ctrl/⌘ +
@@ -373,6 +375,7 @@ orkyo-saas). The format follows [Keep a Changelog](https://keepachangelog.com/en
 
 Older releases are on the [Releases page](https://github.com/Kymr10n/orkyo-foundation/releases).
 
+[2.1.0]: https://github.com/Kymr10n/orkyo-foundation/releases/tag/v2.1.0
 [2.0.1]: https://github.com/Kymr10n/orkyo-foundation/releases/tag/v2.0.1
 [0.6.14]: https://github.com/Kymr10n/orkyo-foundation/releases/tag/v0.6.14
 [0.6.13]: https://github.com/Kymr10n/orkyo-foundation/releases/tag/v0.6.13
