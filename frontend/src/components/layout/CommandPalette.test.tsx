@@ -12,6 +12,10 @@ import type { SearchResponse, SearchResult } from '@foundation/src/lib/api/searc
 
 // Mock the search API
 vi.mock('@foundation/src/lib/api/search-api');
+// A resource hit with a photo fetches it; the bytes are not what these tests are about.
+vi.mock('@foundation/src/lib/api/resource-photo-api', () => ({
+  getResourcePhotoDataUrl: vi.fn().mockResolvedValue('data:image/png;base64,AAAA'),
+}));
 
 // The palette resolves a hit's class from the type list, so a hit lands on its page rather than
 // bouncing through the legacy route.
@@ -392,6 +396,27 @@ describe('CommandPalette', () => {
       expect(iconOf('A Wrench')).toHaveClass('lucide-wrench');
       expect(iconOf('A Van')).toHaveClass('lucide-boxes');
       expect(iconOf('A Stranger')).toHaveClass('lucide-boxes');
+    });
+
+    it('shows the photo of a resource hit that has one, in place of the type icon', async () => {
+      vi.mocked(searchApi.globalSearch).mockResolvedValue({
+        query: 'x',
+        results: [
+          { ...mockSearchResult, id: 'p-1', resourceTypeKey: 'person', title: 'Ada', photoChecksum: 'abc' },
+          { ...mockSearchResult, id: 'p-2', resourceTypeKey: 'person', title: 'Bob', photoChecksum: null },
+        ],
+      });
+
+      renderCommandPalette({ open: true });
+      await user.type(screen.getByPlaceholderText(/search/i), 'x');
+      await fireDebounce();
+      await waitFor(() => expect(screen.getByText('Bob')).toBeInTheDocument(), { timeout: 500 });
+
+      const rowOf = (title: string) => screen.getByText(title).closest('[class*="cursor-pointer"]')!;
+      await waitFor(() =>
+        expect(rowOf('Ada').querySelector('img')).toHaveAttribute('src', 'data:image/png;base64,AAAA'));
+      expect(rowOf('Bob').querySelector('img')).toBeNull();
+      expect(rowOf('Bob').querySelector('svg')).toHaveClass('lucide-users');
     });
   });
 

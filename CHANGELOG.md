@@ -17,6 +17,11 @@ orkyo-saas). The format follows [Keep a Changelog](https://keepachangelog.com/en
   knows when to show the picture and when its cache is stale. Migration 2030 (expand) widens
   the asset owner and type checks and replaces the floorplan-only unique index with one over
   every asset type.
+- **Frontend: upload a photo from the edit dialog; see it in the list and the search.** An
+  existing resource's edit dialog opens with a photo section: editors upload, replace or remove
+  the picture, readers see it. The browser scales the picture down to 512 px before upload, so
+  a phone photo costs a few tens of KB. The resource list shows the photo in front of the name,
+  and a search hit shows it in place of the type icon.
 
 ### Fixed
 - **Search: a resource hit shows its type's icon.** The command palette passed the type key to

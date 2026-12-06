@@ -33,6 +33,7 @@ import { useCanEdit, useIsTenantAdmin } from "@foundation/src/hooks/usePermissio
 import { useDebouncedCallback } from "@foundation/src/hooks/useDebouncedCallback";
 import { ROUTE_SETTINGS_CRITERIA, ROUTE_SETTINGS_TEMPLATES, ROUTE_TENANT_ADMIN_SITES } from "@foundation/src/constants/auth";
 import { resourceTypeIcon } from "@foundation/src/components/resources/resource-type-icon";
+import { ResourceAvatar } from "@foundation/src/components/resources/ResourceAvatar";
 
 // Non-resource entity types. Resources are handled separately: their icon comes from the
 // type's own registry and their label from the type key, so a tenant-defined type shows up
@@ -68,8 +69,9 @@ const typeBadgeVariants: Record<
 
 
 /**
- * A resource hit shows its type's icon. The hit carries the type key, the icon name lives on the
- * type, so the lookup goes through `types`; an unknown key falls back to the default icon.
+ * The picture in front of a hit. A resource shows its photo, or its type's icon: the hit carries
+ * the type key, the icon name lives on the type, so the lookup goes through `types`, and an
+ * unknown key falls back to the default icon. Every other entity shows its fixed icon.
  */
 function iconForResult(
   result: SearchResult,
@@ -77,10 +79,20 @@ function iconForResult(
 ): React.ReactNode {
   if (result.type === "resource") {
     const type = types.find((t) => t.key === result.resourceTypeKey);
-    const Icon = resourceTypeIcon(type?.icon);
-    return <Icon className="h-4 w-4" />;
+    return (
+      <ResourceAvatar
+        resourceId={result.id}
+        photoChecksum={result.photoChecksum}
+        icon={resourceTypeIcon(type?.icon)}
+        size="md"
+      />
+    );
   }
-  return typeIcons[result.type];
+  return (
+    <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md border bg-background">
+      {typeIcons[result.type]}
+    </div>
+  );
 }
 
 /** Title-cases the type key so "delivery_van" reads as "Delivery van". */
@@ -332,10 +344,8 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
                   onClick={() => openResult(result)}
                   onMouseEnter={() => setSelectedIndex(index)}
                 >
-                  {/* Type Icon */}
-                  <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md border bg-background">
-                    {iconForResult(result, resourceTypes)}
-                  </div>
+                  {/* Photo or type icon */}
+                  {iconForResult(result, resourceTypes)}
 
                   {/* Content */}
                   <div className="flex min-w-0 flex-1 flex-col">

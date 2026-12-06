@@ -89,6 +89,8 @@ export const qk = {
     /** Capability/skill assignments for one resource. */
     capabilities: (resourceId: string) => ["resource-capabilities", resourceId] as const,
     /** QR sticker codes linked to one resource. */
+    /** One resource's photo as a data URL; the checksum is in the key so a replaced photo refetches. */
+    photo: (resourceId: string, checksum: string) => ["resource-photo", resourceId, checksum] as const,
     scanCodes: (resourceId: string) => ["resource-scan-codes", resourceId] as const,
     /** Prefix over every resource's codes — a moved code leaves another resource's list stale. */
     scanCodesAll: () => ["resource-scan-codes"] as const,

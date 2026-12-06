@@ -6,6 +6,8 @@ import { OrkyoDataTable, type ColumnDef } from '@foundation/src/components/ui/Or
 import { ConfirmDialog } from '@foundation/src/components/ui/ConfirmDialog';
 import { RowActions } from '@foundation/src/components/ui/RowActions';
 import { ResourceEditDialog } from './ResourceEditDialog';
+import { ResourceAvatar } from './ResourceAvatar';
+import { resourceTypeIcon } from './resource-type-icon';
 import { ResourceScheduleDialog } from './ResourceScheduleDialog';
 import { ResourceCapabilitiesEditor } from './ResourceCapabilitiesEditor';
 import { MoveResourceSiteDialog } from './MoveResourceSiteDialog';
@@ -68,6 +70,7 @@ export function ResourceList({ resourceType }: ResourceListProps) {
   // two are custom fields since 1820, so their labels come from the shared resolver rather than
   // from anything person-shaped here.
   const hasDirectory = resourceType.hasDirectoryProfile;
+  const typeIcon = resourceTypeIcon(resourceType.icon);
   const list = resources?.items ?? EMPTY_RESOURCES;
 
   // `?edit=<id>` deep links: global search and the QR status sheet. The list is scoped by site,
@@ -151,6 +154,12 @@ export function ResourceList({ resourceType }: ResourceListProps) {
       meta: { filter: { type: 'text' } },
       cell: ({ row }) => (
         <div className="flex items-center gap-2">
+          <ResourceAvatar
+            resourceId={row.original.id}
+            photoChecksum={row.original.photoChecksum}
+            icon={typeIcon}
+            size="sm"
+          />
           <span className="font-medium">{row.original.name}</span>
           {!row.original.isActive && <StatusBadge status="inactive" label="Inactive" />}
         </div>

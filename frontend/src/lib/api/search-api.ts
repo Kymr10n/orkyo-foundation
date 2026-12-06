@@ -25,6 +25,8 @@ export interface SearchResult {
    * type the group holds, selecting which page owns it. Absent for everything else.
    */
   resourceTypeKey?: string;
+  /** For 'resource' results: the SHA-256 of the resource's photo, null without one. */
+  photoChecksum?: string | null;
 }
 
 export interface SearchResponse {

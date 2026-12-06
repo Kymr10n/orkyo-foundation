@@ -86,6 +86,7 @@ export const API_PATHS = {
   // Resources
   RESOURCES: '/api/resources',
   resource: (resourceId: string) => `/api/resources/${resourceId}`,
+  resourcePhoto: (resourceId: string) => `/api/resources/${resourceId}/photo`,
   UTILIZATION_BY_RESOURCE: '/api/utilization/by-resource',
   resourceCandidateRequests: (resourceId: string) => `/api/resources/${resourceId}/candidate-requests`,
   resourceAssignments: (resourceId: string) => `/api/resources/${resourceId}/assignments`,
