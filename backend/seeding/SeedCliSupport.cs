@@ -146,6 +146,7 @@ public static class SeedCliSupport
         Console.WriteLine($"  Job titles:         {report.JobTitles,8}");
         Console.WriteLine($"  Departments:        {report.Departments,8}");
         Console.WriteLine($"  People:             {report.People,8}");
+        Console.WriteLine($"  Person photos:      {report.PersonPhotos,8}");
         Console.WriteLine($"  Person groups:      {report.PersonGroups,8}");
         Console.WriteLine($"  Group members:      {report.PersonGroupMembers,8}");
         Console.WriteLine($"  Criteria:           {report.Criteria,8}");
