@@ -34,7 +34,7 @@ public static class FloorplanEndpoints
             var userId = principal.UserIdOrNull;
             var metadata = await assetStorage.UploadSiteFloorplanAsync(
                 tenant.OrgId, siteId,
-                new UploadFloorplanRequest
+                new UploadImageRequest
                 {
                     Content = file.OpenReadStream(),
                     FileName = file.FileName,

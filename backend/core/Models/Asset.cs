@@ -3,11 +3,23 @@ namespace Api.Models;
 public static class AssetOwnerTypes
 {
     public const string Site = "site";
+    public const string Resource = "resource";
 }
 
 public static class AssetTypes
 {
     public const string Floorplan = "floorplan";
+    /// <summary>A picture of one resource — a person's portrait, a machine, a tool. One per resource.</summary>
+    public const string Photo = "photo";
+}
+
+/// <summary>An image coming in over multipart; the server builds it from the form file.</summary>
+public record UploadImageRequest
+{
+    public required Stream Content { get; init; }
+    public required string FileName { get; init; }
+    public required string ContentType { get; init; }
+    public long ContentLength { get; init; }
 }
 
 public static class AssetStorageKinds
@@ -42,7 +54,8 @@ public sealed record AssetDownloadInfo
     public required byte[] Data { get; init; }
 }
 
-public sealed record FloorplanMetadataInfo
+/// <summary>What a client learns about a stored image without downloading it: floorplan or photo alike.</summary>
+public sealed record ImageAssetMetadataInfo
 {
     public required Guid AssetId { get; init; }
     public required string FileName { get; init; }

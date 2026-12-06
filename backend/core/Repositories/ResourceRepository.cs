@@ -106,6 +106,15 @@ public class ResourceRepository(
             SELECT m.resource_group_id FROM resource_group_members m
              WHERE m.resource_id = r.id LIMIT 1) gm ON TRUE";
 
+    // The resource's photo, when it has one (migration 2030). One row at most: the unique index
+    // over (tenant, owner, asset type) guarantees it, the LIMIT only documents that.
+    private const string PhotoLateral =
+        $@" LEFT JOIN LATERAL (
+            SELECT a.checksum_sha256 FROM assets a
+             WHERE a.owner_type = '{AssetOwnerTypes.Resource}' AND a.owner_id = r.id
+               AND a.asset_type = '{AssetTypes.Photo}'
+             LIMIT 1) ph ON TRUE";
+
     private const string SelectColumns =
         "r.id, r.resource_type_id, rt.key as resource_type_key, r.name, r.description, " +
         "r.external_reference, r.allocation_mode, r.base_availability_percent, " +
@@ -114,15 +123,15 @@ public class ResourceRepository(
         // Directory columns. email is CITEXT and Npgsql has no handler for it, so it is cast —
         // the same cast PersonProfileRepository makes.
         "r.email::text AS email, r.linked_user_id, r.notes, " +
-        "gm.resource_group_id AS group_id, " +
+        "gm.resource_group_id AS group_id, ph.checksum_sha256 AS photo_checksum, " +
         "r.is_active, r.created_at, r.updated_at, r.xmin AS row_version";
 
     private const string FromClause =
         "FROM resources r JOIN resource_types rt ON rt.id = r.resource_type_id";
 
-    // The FROM every SelectColumns read uses: base join plus the two laterals the projection
+    // The FROM every SelectColumns read uses: base join plus the three laterals the projection
     // references. Writes and counts that do not project SelectColumns keep FromClause.
-    private const string ReadFrom = FromClause + CurrentSiteLateral + GroupLateral;
+    private const string ReadFrom = FromClause + CurrentSiteLateral + GroupLateral + PhotoLateral;
 
     // What used to be `key = 'space'` plus the existence of a spaces row: deleting a space
     // deactivated its resource, so an inactive one was already invisible to these reads.
@@ -425,7 +434,7 @@ public class ResourceRepository(
             $"WITH updated AS (UPDATE resources r SET {update.SetClause} WHERE r.id = @id AND {RowVersion.Guard("r")} RETURNING *, r.xmin) " +
             $"SELECT {SelectColumns} FROM updated r " +
             "JOIN resource_types rt ON rt.id = r.resource_type_id" +
-            CurrentSiteLateral + GroupLateral,
+            CurrentSiteLateral + GroupLateral + PhotoLateral,
             p =>
             {
                 p.AddWithValue("id", id);
@@ -506,6 +515,7 @@ public class ResourceRepository(
                 : JsonSerializer.Deserialize<Dictionary<string, JsonElement>>(customFieldsJson),
             Email = r.GetNullableString("email"),
             LinkedUserId = r.GetNullableGuid("linked_user_id"),
+            PhotoChecksum = r.GetNullableString("photo_checksum"),
             // Decrypted here rather than by the caller: every read path goes through this mapper,
             // so a caller that forgot would hand ciphertext to a client.
             Notes = encryption.UnprotectString(r.GetNullableString("notes"), orgContext.OrgId),

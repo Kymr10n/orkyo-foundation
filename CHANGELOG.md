@@ -8,6 +8,16 @@ orkyo-saas). The format follows [Keep a Changelog](https://keepachangelog.com/en
 
 ## [Unreleased]
 
+### Added
+- **A photo on every resource.** `POST`, `GET`, `GET /metadata` and `DELETE` on
+  `/api/resources/{id}/photo` store, serve and remove one picture per resource — a person's
+  portrait, a machine, a tool — in the same encrypted asset store as site floorplans, counted
+  against the tenant's storage quota. A photo is capped at 2 MB below the general upload limit.
+  Resource reads and search hits carry `photoChecksum` (null without a photo), so a client
+  knows when to show the picture and when its cache is stale. Migration 2030 (expand) widens
+  the asset owner and type checks and replaces the floorplan-only unique index with one over
+  every asset type.
+
 ### Fixed
 - **Search: a resource hit shows its type's icon.** The command palette passed the type key to
   the icon resolver, so every resource fell back to the default box. It now looks the type up

@@ -18,13 +18,18 @@ public class AssetRepository(
 
     public async Task<bool> OwnerExistsAsync(string ownerType, Guid ownerId, CancellationToken ct = default)
     {
-        if (ownerType != AssetOwnerTypes.Site)
-            throw new ArgumentException($"Unsupported asset owner type: {ownerType}", nameof(ownerType));
+        // A table per owner type, never the caller's string: the name goes into SQL.
+        var table = ownerType switch
+        {
+            AssetOwnerTypes.Site => "sites",
+            AssetOwnerTypes.Resource => "resources",
+            _ => throw new ArgumentException($"Unsupported asset owner type: {ownerType}", nameof(ownerType)),
+        };
 
         await using var conn = connectionFactory.CreateOrgConnection(orgContext);
         await conn.OpenAsync(ct);
 
-        await using var cmd = new NpgsqlCommand("SELECT 1 FROM sites WHERE id = @ownerId", conn);
+        await using var cmd = new NpgsqlCommand($"SELECT 1 FROM {table} WHERE id = @ownerId", conn);
         cmd.Parameters.AddWithValue("ownerId", ownerId);
         return await cmd.ExecuteScalarAsync(ct) is not null;
     }
@@ -112,7 +117,6 @@ public class AssetRepository(
                 NULL, @userId, @userId
             )
             ON CONFLICT (tenant_id, owner_type, owner_id, asset_type)
-            WHERE asset_type = 'floorplan'
             DO UPDATE SET
                 file_name = EXCLUDED.file_name,
                 content_type = EXCLUDED.content_type,

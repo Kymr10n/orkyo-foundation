@@ -8,7 +8,7 @@ namespace Api.Services;
 
 public interface IAssetStorageService
 {
-    Task<FloorplanMetadataInfo?> GetSiteFloorplanMetadataAsync(
+    Task<ImageAssetMetadataInfo?> GetSiteFloorplanMetadataAsync(
         Guid tenantId,
         Guid siteId,
         CancellationToken ct = default);
@@ -18,10 +18,10 @@ public interface IAssetStorageService
         Guid siteId,
         CancellationToken ct = default);
 
-    Task<FloorplanMetadataInfo> UploadSiteFloorplanAsync(
+    Task<ImageAssetMetadataInfo> UploadSiteFloorplanAsync(
         Guid tenantId,
         Guid siteId,
-        UploadFloorplanRequest request,
+        UploadImageRequest request,
         Guid? userId,
         CancellationToken ct = default);
 
@@ -29,8 +29,35 @@ public interface IAssetStorageService
         Guid tenantId,
         Guid siteId,
         CancellationToken ct = default);
+
+    Task<ImageAssetMetadataInfo?> GetResourcePhotoMetadataAsync(
+        Guid tenantId,
+        Guid resourceId,
+        CancellationToken ct = default);
+
+    Task<AssetDownloadInfo?> GetResourcePhotoDownloadAsync(
+        Guid tenantId,
+        Guid resourceId,
+        CancellationToken ct = default);
+
+    Task<ImageAssetMetadataInfo> UploadResourcePhotoAsync(
+        Guid tenantId,
+        Guid resourceId,
+        UploadImageRequest request,
+        Guid? userId,
+        CancellationToken ct = default);
+
+    Task<bool> DeleteResourcePhotoAsync(
+        Guid tenantId,
+        Guid resourceId,
+        CancellationToken ct = default);
 }
 
+/// <summary>
+/// Images owned by one entity, one per (owner, kind): a site's floorplan, a resource's photo.
+/// Both go through the same validate → quota → upsert path; what differs is the owner table,
+/// the asset type and the size cap.
+/// </summary>
 public class AssetStorageService(
     IAssetRepository assetRepository,
     ITenantSettingsService settingsService,
@@ -38,48 +65,69 @@ public class AssetStorageService(
     IQuotaUsageRollup quotaUsageRollup,
     ILogger<AssetStorageService> logger) : IAssetStorageService
 {
-    public async Task<FloorplanMetadataInfo?> GetSiteFloorplanMetadataAsync(
-        Guid tenantId,
-        Guid siteId,
-        CancellationToken ct = default)
-    {
-        if (!await assetRepository.OwnerExistsAsync(AssetOwnerTypes.Site, siteId, ct))
-            throw new NotFoundException("Site", siteId);
+    /// <summary>
+    /// A photo is shown as a thumbnail in lists and in the search, and the client scales it
+    /// down before sending. This cap is the server's backstop against a client that does not,
+    /// below the tenant's general upload limit which is sized for floorplans.
+    /// </summary>
+    public const int PhotoMaxBytes = 2 * 1024 * 1024;
 
-        var asset = await assetRepository.GetForOwnerAsync(
-            tenantId, AssetOwnerTypes.Site, siteId, AssetTypes.Floorplan, ct);
-        return asset is null ? null : ToFloorplanMetadata(asset);
+    private static readonly ImageKind Floorplan = new(
+        AssetOwnerTypes.Site, AssetTypes.Floorplan, OwnerLabel: "Site", FallbackFileStem: "floorplan", MaxBytes: null);
+
+    private static readonly ImageKind Photo = new(
+        AssetOwnerTypes.Resource, AssetTypes.Photo, OwnerLabel: "Resource", FallbackFileStem: "photo", MaxBytes: PhotoMaxBytes);
+
+    public Task<ImageAssetMetadataInfo?> GetSiteFloorplanMetadataAsync(Guid tenantId, Guid siteId, CancellationToken ct = default)
+        => GetMetadataAsync(Floorplan, tenantId, siteId, ct);
+
+    public Task<AssetDownloadInfo?> GetSiteFloorplanDownloadAsync(Guid tenantId, Guid siteId, CancellationToken ct = default)
+        => GetDownloadAsync(Floorplan, tenantId, siteId, ct);
+
+    public Task<ImageAssetMetadataInfo> UploadSiteFloorplanAsync(
+        Guid tenantId, Guid siteId, UploadImageRequest request, Guid? userId, CancellationToken ct = default)
+        => UploadAsync(Floorplan, tenantId, siteId, request, userId, ct);
+
+    public Task<bool> DeleteSiteFloorplanAsync(Guid tenantId, Guid siteId, CancellationToken ct = default)
+        => DeleteAsync(Floorplan, tenantId, siteId, ct);
+
+    public Task<ImageAssetMetadataInfo?> GetResourcePhotoMetadataAsync(Guid tenantId, Guid resourceId, CancellationToken ct = default)
+        => GetMetadataAsync(Photo, tenantId, resourceId, ct);
+
+    public Task<AssetDownloadInfo?> GetResourcePhotoDownloadAsync(Guid tenantId, Guid resourceId, CancellationToken ct = default)
+        => GetDownloadAsync(Photo, tenantId, resourceId, ct);
+
+    public Task<ImageAssetMetadataInfo> UploadResourcePhotoAsync(
+        Guid tenantId, Guid resourceId, UploadImageRequest request, Guid? userId, CancellationToken ct = default)
+        => UploadAsync(Photo, tenantId, resourceId, request, userId, ct);
+
+    public Task<bool> DeleteResourcePhotoAsync(Guid tenantId, Guid resourceId, CancellationToken ct = default)
+        => DeleteAsync(Photo, tenantId, resourceId, ct);
+
+    private async Task<ImageAssetMetadataInfo?> GetMetadataAsync(ImageKind kind, Guid tenantId, Guid ownerId, CancellationToken ct)
+    {
+        await EnsureOwnerAsync(kind, ownerId, ct);
+        var asset = await assetRepository.GetForOwnerAsync(tenantId, kind.OwnerType, ownerId, kind.AssetType, ct);
+        return asset is null ? null : ToMetadata(asset);
     }
 
-    public async Task<AssetDownloadInfo?> GetSiteFloorplanDownloadAsync(
-        Guid tenantId,
-        Guid siteId,
-        CancellationToken ct = default)
+    private async Task<AssetDownloadInfo?> GetDownloadAsync(ImageKind kind, Guid tenantId, Guid ownerId, CancellationToken ct)
     {
-        if (!await assetRepository.OwnerExistsAsync(AssetOwnerTypes.Site, siteId, ct))
-            throw new NotFoundException("Site", siteId);
-
-        return await assetRepository.GetDownloadForOwnerAsync(
-            tenantId, AssetOwnerTypes.Site, siteId, AssetTypes.Floorplan, ct);
+        await EnsureOwnerAsync(kind, ownerId, ct);
+        return await assetRepository.GetDownloadForOwnerAsync(tenantId, kind.OwnerType, ownerId, kind.AssetType, ct);
     }
 
-    public async Task<FloorplanMetadataInfo> UploadSiteFloorplanAsync(
-        Guid tenantId,
-        Guid siteId,
-        UploadFloorplanRequest request,
-        Guid? userId,
-        CancellationToken ct = default)
+    private async Task<ImageAssetMetadataInfo> UploadAsync(
+        ImageKind kind, Guid tenantId, Guid ownerId, UploadImageRequest request, Guid? userId, CancellationToken ct)
     {
-        if (!await assetRepository.OwnerExistsAsync(AssetOwnerTypes.Site, siteId, ct))
-            throw new NotFoundException("Site", siteId);
+        await EnsureOwnerAsync(kind, ownerId, ct);
 
         var settings = await settingsService.GetSettingsAsync(ct);
-        var validated = await ValidateFloorplanAsync(request, settings, ct);
+        var validated = await ValidateImageAsync(kind, request, settings, ct);
 
         // Storage quota: delta-aware (upsert may replace an existing asset).
         // currentTotal - existingSize gives the baseline; requestedIncrement = new file size.
-        var existingAsset = await assetRepository.GetForOwnerAsync(
-            tenantId, AssetOwnerTypes.Site, siteId, AssetTypes.Floorplan, ct);
+        var existingAsset = await assetRepository.GetForOwnerAsync(tenantId, kind.OwnerType, ownerId, kind.AssetType, ct);
         var existingBytes = existingAsset?.SizeBytes ?? 0L;
         var currentTotal = await assetRepository.GetTotalSizeBytesAsync(tenantId, ct);
         await quotaEnforcer.EnsureWithinLimitAsync(
@@ -90,10 +138,10 @@ public class AssetStorageService(
 
         var asset = await assetRepository.UpsertPostgresAssetAsync(
             tenantId,
-            AssetOwnerTypes.Site,
-            siteId,
-            AssetTypes.Floorplan,
-            SanitizeFileName(request.FileName, validated.Extension),
+            kind.OwnerType,
+            ownerId,
+            kind.AssetType,
+            SanitizeFileName(request.FileName, kind.FallbackFileStem, validated.Extension),
             validated.ContentType,
             validated.Data,
             validated.ChecksumSha256,
@@ -105,36 +153,39 @@ public class AssetStorageService(
         await quotaUsageRollup.RecordDeltaAsync(QuotaResourceTypes.StorageBytes, asset.SizeBytes - existingBytes, ct);
 
         logger.LogInformation(
-            "Stored floorplan asset {AssetId} for site {SiteId}: {Size} bytes, {ContentType}, {Width}x{Height}",
-            asset.Id, siteId, asset.SizeBytes, asset.ContentType, asset.WidthPx, asset.HeightPx);
+            "Stored {AssetType} asset {AssetId} for {OwnerType} {OwnerId}: {Size} bytes, {ContentType}, {Width}x{Height}",
+            kind.AssetType, asset.Id, kind.OwnerType, ownerId, asset.SizeBytes, asset.ContentType, asset.WidthPx, asset.HeightPx);
 
-        return ToFloorplanMetadata(asset);
+        return ToMetadata(asset);
     }
 
-    public async Task<bool> DeleteSiteFloorplanAsync(
-        Guid tenantId,
-        Guid siteId,
-        CancellationToken ct = default)
+    private async Task<bool> DeleteAsync(ImageKind kind, Guid tenantId, Guid ownerId, CancellationToken ct)
     {
-        if (!await assetRepository.OwnerExistsAsync(AssetOwnerTypes.Site, siteId, ct))
-            throw new NotFoundException("Site", siteId);
+        await EnsureOwnerAsync(kind, ownerId, ct);
 
-        var existingAsset = await assetRepository.GetForOwnerAsync(
-            tenantId, AssetOwnerTypes.Site, siteId, AssetTypes.Floorplan, ct);
-        var deleted = await assetRepository.DeleteForOwnerAsync(
-            tenantId, AssetOwnerTypes.Site, siteId, AssetTypes.Floorplan, ct);
+        var existingAsset = await assetRepository.GetForOwnerAsync(tenantId, kind.OwnerType, ownerId, kind.AssetType, ct);
+        var deleted = await assetRepository.DeleteForOwnerAsync(tenantId, kind.OwnerType, ownerId, kind.AssetType, ct);
         if (deleted && existingAsset is not null)
             await quotaUsageRollup.RecordDeltaAsync(QuotaResourceTypes.StorageBytes, -existingAsset.SizeBytes, ct);
         return deleted;
     }
 
-    private static async Task<ValidatedFloorplan> ValidateFloorplanAsync(
-        UploadFloorplanRequest file,
+    private async Task EnsureOwnerAsync(ImageKind kind, Guid ownerId, CancellationToken ct)
+    {
+        if (!await assetRepository.OwnerExistsAsync(kind.OwnerType, ownerId, ct))
+            throw new NotFoundException(kind.OwnerLabel, ownerId);
+    }
+
+    private static async Task<ValidatedImage> ValidateImageAsync(
+        ImageKind kind,
+        UploadImageRequest file,
         TenantSettings settings,
         CancellationToken ct)
     {
         FloorplanUploadValidationPolicy.AssertNonEmpty(file.ContentLength);
         FloorplanUploadValidationPolicy.AssertWithinSizeLimit(file.ContentLength, settings.Upload_MaxFileSizeMb);
+        if (kind.MaxBytes is { } maxBytes && file.ContentLength > maxBytes)
+            throw new ArgumentException($"File size exceeds maximum of {maxBytes / (1024 * 1024)}MB for a {kind.AssetType}");
 
         byte[] data;
         await using (var input = file.Content)
@@ -157,24 +208,24 @@ public class AssetStorageService(
             throw new ArgumentException("Could not read image dimensions");
 
         var checksum = Convert.ToHexString(SHA256.HashData(data)).ToLowerInvariant();
-        return new ValidatedFloorplan(data, detectedMimeType, extension, checksum, width, height);
+        return new ValidatedImage(data, detectedMimeType, extension, checksum, width, height);
     }
 
-    private static string SanitizeFileName(string fileName, string fallbackExtension)
+    private static string SanitizeFileName(string fileName, string fallbackStem, string fallbackExtension)
     {
         var name = Path.GetFileName(fileName);
         if (string.IsNullOrWhiteSpace(name))
-            return $"floorplan{fallbackExtension}";
+            return $"{fallbackStem}{fallbackExtension}";
 
         var invalid = Path.GetInvalidFileNameChars();
         var sanitized = new string(name.Select(c => invalid.Contains(c) ? '_' : c).ToArray()).Trim();
         if (string.IsNullOrWhiteSpace(sanitized))
-            return $"floorplan{fallbackExtension}";
+            return $"{fallbackStem}{fallbackExtension}";
 
         return sanitized;
     }
 
-    public static FloorplanMetadataInfo ToFloorplanMetadata(AssetInfo asset) => new()
+    public static ImageAssetMetadataInfo ToMetadata(AssetInfo asset) => new()
     {
         AssetId = asset.Id,
         FileName = asset.FileName,
@@ -187,7 +238,10 @@ public class AssetStorageService(
         UploadedByUserId = asset.UpdatedByUserId ?? asset.CreatedByUserId,
     };
 
-    private sealed record ValidatedFloorplan(
+    /// <summary>One kind of owned image. <paramref name="MaxBytes"/> null means the tenant's general upload limit alone applies.</summary>
+    private sealed record ImageKind(string OwnerType, string AssetType, string OwnerLabel, string FallbackFileStem, int? MaxBytes);
+
+    private sealed record ValidatedImage(
         byte[] Data,
         string ContentType,
         string Extension,

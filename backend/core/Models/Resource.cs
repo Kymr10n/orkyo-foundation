@@ -94,6 +94,12 @@ public record ResourceInfo
     /// <summary>The user account this person signs in as, when one is linked.</summary>
     public Guid? LinkedUserId { get; init; }
     /// <summary>
+    /// Read-only: the SHA-256 of the resource's photo, null when it has none. A client shows the
+    /// photo when this is set and uses the value to key its cache — a replaced photo changes it.
+    /// The bytes come from <c>GET /api/resources/{id}/photo</c>.
+    /// </summary>
+    public string? PhotoChecksum { get; init; }
+    /// <summary>
     /// Confidential free text — encrypted at rest, decrypted on the way out. Never log it and
     /// never put it in an error message.
     /// </summary>

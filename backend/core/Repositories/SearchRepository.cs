@@ -65,7 +65,8 @@ public class SearchRepository : ISearchRepository
             Score = reader.GetDouble("score"),
             UpdatedAt = reader.GetDateTime("updated_at"),
             Permissions = new SearchResultPermissions { CanRead = true, CanEdit = false },
-            ResourceTypeKey = reader.GetNullableString("resource_type_key")
+            ResourceTypeKey = reader.GetNullableString("resource_type_key"),
+            PhotoChecksum = reader.GetNullableString("photo_checksum"),
         };
     }
 
@@ -79,6 +80,15 @@ public class SearchRepository : ISearchRepository
                      JOIN resource_types rt ON rt.id = g.resource_type_id
                      WHERE {source}.entity_type = 'group' AND g.id = {source}.entity_id)
                 ) AS resource_type_key";
+
+    // A resource result's photo, so the palette can show it instead of the type icon. Correlated
+    // on the surviving rows only (LIMIT applies first), one indexed lookup each (migration 2030).
+    private static string PhotoChecksumSubquery(string source) => $@"
+                (SELECT a.checksum_sha256 FROM assets a
+                  WHERE {source}.entity_type = 'resource'
+                    AND a.owner_type = '{AssetOwnerTypes.Resource}' AND a.owner_id = {source}.entity_id
+                    AND a.asset_type = '{AssetTypes.Photo}'
+                  LIMIT 1) AS photo_checksum";
 
     // Both builders filter with index-served predicates only (fts @@, trigram %, ILIKE) and
     // compute the ranking for the rows that survive. ts_rank, similarity() and lower(title) LIKE
@@ -102,7 +112,7 @@ public class SearchRepository : ISearchRepository
                   {Scope(siteId, types)}
             )
             SELECT entity_type, entity_id, title, subtitle, site_id,
-                (fts_score * 10 + trgm_score)::float8 AS score, updated_at,{ResourceTypeKeySubquery("matched")}
+                (fts_score * 10 + trgm_score)::float8 AS score, updated_at,{ResourceTypeKeySubquery("matched")},{PhotoChecksumSubquery("matched")}
             FROM matched
             WHERE fts_match OR trgm_score > @primaryThreshold
             ORDER BY score DESC, updated_at DESC LIMIT @limit";
@@ -113,7 +123,7 @@ public class SearchRepository : ISearchRepository
                     CASE WHEN title ILIKE @query_prefix THEN 1.0 ELSE 0.0 END,
                     similarity(title, @query),
                     similarity(COALESCE(keywords, ''), @query) * 0.8
-                )::float8 AS score, updated_at,{ResourceTypeKeySubquery("search_documents")}
+                )::float8 AS score, updated_at,{ResourceTypeKeySubquery("search_documents")},{PhotoChecksumSubquery("search_documents")}
             FROM search_documents
             WHERE (title ILIKE @query_prefix OR title % @query OR keywords % @query)
               {Scope(siteId, types)}
