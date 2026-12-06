@@ -8,6 +8,11 @@ orkyo-saas). The format follows [Keep a Changelog](https://keepachangelog.com/en
 
 ## [Unreleased]
 
+### Fixed
+- **Search: a resource hit shows its type's icon.** The command palette passed the type key to
+  the icon resolver, so every resource fell back to the default box. It now looks the type up
+  and uses the icon the type declares.
+
 ## [2.1.0] — 2026-12-04
 
 ### Added

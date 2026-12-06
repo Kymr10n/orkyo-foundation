@@ -18,10 +18,10 @@ vi.mock('@foundation/src/lib/api/search-api');
 vi.mock('@foundation/src/hooks/useResourceTypes', () => ({
   useResourceTypes: () => ({
     data: [
-      { key: 'space', displayNamePlural: 'Spaces', hasGeometry: true },
-      { key: 'person', displayNamePlural: 'People', hasGeometry: false },
-      { key: 'tool', displayNamePlural: 'Tools', hasGeometry: false },
-      { key: 'delivery_van', displayNamePlural: 'Vans', hasGeometry: false },
+      { key: 'space', displayNamePlural: 'Spaces', hasGeometry: true, icon: 'Armchair' },
+      { key: 'person', displayNamePlural: 'People', hasGeometry: false, icon: 'Users' },
+      { key: 'tool', displayNamePlural: 'Tools', hasGeometry: false, icon: 'Wrench' },
+      { key: 'delivery_van', displayNamePlural: 'Vans', hasGeometry: false, icon: null },
     ],
   }),
 }));
@@ -369,6 +369,29 @@ describe('CommandPalette', () => {
       expect(screen.getByText('Space')).toBeInTheDocument();
       expect(screen.getByText('Request')).toBeInTheDocument();
       expect(screen.getByText('Site')).toBeInTheDocument();
+    });
+
+    it('shows a resource hit with the icon its type declares, and the default when the type has none', async () => {
+      vi.mocked(searchApi.globalSearch).mockResolvedValue({
+        query: 'x',
+        results: [
+          { ...mockSearchResult, id: 'tool-1', resourceTypeKey: 'tool', title: 'A Wrench' },
+          { ...mockSearchResult, id: 'van-1', resourceTypeKey: 'delivery_van', title: 'A Van' },
+          { ...mockSearchResult, id: 'odd-1', resourceTypeKey: 'unknown_type', title: 'A Stranger' },
+        ],
+      });
+
+      renderCommandPalette({ open: true });
+      await user.type(screen.getByPlaceholderText(/search/i), 'x');
+      await fireDebounce();
+      await waitFor(() => expect(screen.getByText('A Stranger')).toBeInTheDocument(), { timeout: 500 });
+
+      const iconOf = (title: string) =>
+        screen.getByText(title).closest('[class*="cursor-pointer"]')!.querySelector('svg')!;
+      // The type key is "tool"; the icon comes from the type's `icon`, not from the key.
+      expect(iconOf('A Wrench')).toHaveClass('lucide-wrench');
+      expect(iconOf('A Van')).toHaveClass('lucide-boxes');
+      expect(iconOf('A Stranger')).toHaveClass('lucide-boxes');
     });
   });
 

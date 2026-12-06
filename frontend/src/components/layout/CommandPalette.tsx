@@ -67,9 +67,17 @@ const typeBadgeVariants: Record<
 /** Built-in types keep their dedicated pages; everything else uses the generic one. */
 
 
-function iconForResult(result: SearchResult): React.ReactNode {
+/**
+ * A resource hit shows its type's icon. The hit carries the type key, the icon name lives on the
+ * type, so the lookup goes through `types`; an unknown key falls back to the default icon.
+ */
+function iconForResult(
+  result: SearchResult,
+  types: readonly ResourceTypeInfo[] = [],
+): React.ReactNode {
   if (result.type === "resource") {
-    const Icon = resourceTypeIcon(result.resourceTypeKey);
+    const type = types.find((t) => t.key === result.resourceTypeKey);
+    const Icon = resourceTypeIcon(type?.icon);
     return <Icon className="h-4 w-4" />;
   }
   return typeIcons[result.type];
@@ -326,7 +334,7 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
                 >
                   {/* Type Icon */}
                   <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md border bg-background">
-                    {iconForResult(result)}
+                    {iconForResult(result, resourceTypes)}
                   </div>
 
                   {/* Content */}
