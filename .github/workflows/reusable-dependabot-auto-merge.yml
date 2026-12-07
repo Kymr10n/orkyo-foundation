@@ -21,14 +21,15 @@ name: reusable / dependabot-auto-merge
 # The review is the thing the rule asks for. AUTOMERGE_TOKEN belongs to the owner, who is
 # the code owner in every repo, and the pull request author is dependabot[bot], so this is
 # not a self-approval. `dismiss_stale_reviews_on_push` drops the approval when Dependabot
-# rebases; `pull_request_target` fires again on synchronize and re-approves.
+# rebases; `pull_request` fires again on synchronize and re-approves.
 #
 # WHY AUTOMERGE_TOKEN AND NOT GITHUB_TOKEN: the queued merge runs as whoever enabled
 # auto-merge, and GITHUB_TOKEN can never hold the `workflows` permission. GitHub therefore
 # cancelled auto-merge on every bump that touches .github/workflows/ (Actions pins,
 # foundation's reusable workflows) with workflow_policy_update_error. AUTOMERGE_TOKEN is a
 # fine-grained token limited to the four orkyo repositories: Contents, Pull requests and
-# Workflows read/write, nothing else. It is stored as an Actions AND a Dependabot secret.
+# Workflows read/write, nothing else. It is stored as an Actions AND a Dependabot secret;
+# a `pull_request` run that Dependabot triggers reads the Dependabot store.
 # There is no fallback to GITHUB_TOKEN — a missing token fails the job.
 #
 # `gh pr merge --auto` only QUEUES the merge. Branch protection still decides: if a
@@ -40,7 +41,7 @@ name: reusable / dependabot-auto-merge
 # source jobs used. Consumers must pin their `uses:` to this file by commit SHA, never
 # `@main`.
 #
-# The caller owns the `pull_request_target` trigger and passes AUTOMERGE_TOKEN with
+# The caller owns the `pull_request` trigger and passes AUTOMERGE_TOKEN with
 # `secrets: inherit`.
 
 on:
