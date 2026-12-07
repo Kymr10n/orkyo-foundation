@@ -19,14 +19,18 @@ ALTER TABLE public.assets DROP CONSTRAINT assets_asset_type_check;
 ALTER TABLE public.assets ADD CONSTRAINT assets_asset_type_check
     CHECK (asset_type IN ('floorplan', 'photo'));
 
-CREATE UNIQUE INDEX ux_assets_owner_asset_type
+COMMIT;
+
+-- After COMMIT, so the index builds run outside a transaction, which CONCURRENTLY requires. The
+-- runner does not wrap scripts, so these statements run in autocommit (precedent: 1980).
+-- The new unique index exists before the old partial one goes, so the upsert's ON CONFLICT
+-- always has an index to infer.
+CREATE UNIQUE INDEX CONCURRENTLY IF NOT EXISTS ux_assets_owner_asset_type
     ON public.assets (tenant_id, owner_type, owner_id, asset_type);
 
-DROP INDEX public.ux_assets_owner_asset_type_floorplan;
+DROP INDEX CONCURRENTLY IF EXISTS public.ux_assets_owner_asset_type_floorplan;
 
 -- The resource list and the search join a row to its photo without a tenant in hand (the
 -- connection is the tenant's), so the lookup needs an index that does not lead with it.
-CREATE INDEX idx_assets_owner_asset_type
+CREATE INDEX CONCURRENTLY IF NOT EXISTS idx_assets_owner_asset_type
     ON public.assets (owner_type, owner_id, asset_type);
-
-COMMIT;
