@@ -35,6 +35,7 @@ interface FormState {
   hasDirectoryProfile: boolean;
   singleGroupMembership: boolean;
   scanCodesEnabled: boolean;
+  photosEnabled: boolean;
   isActive: boolean;
 }
 
@@ -64,6 +65,11 @@ const BEHAVIOUR_FLAGS = [
     field: 'scanCodesEnabled',
     label: 'Can have QR codes',
     hint: 'Lets users link QR stickers to these resources and scan them to open a resource.',
+  },
+  {
+    field: 'photosEnabled',
+    label: 'Can have a photo',
+    hint: 'Adds a picture to each resource, shown in the list, the search and the edit dialog.',
   },
 ] as const satisfies readonly { field: keyof FormState; label: string; hint: string }[];
 
@@ -98,7 +104,7 @@ export function ResourceTypeEditDialog({
     emptyForm: () => ({
       key: '', displayName: '', displayNamePlural: '', description: '', icon: '',
       hasGeometry: false, hasDirectoryProfile: false, singleGroupMembership: false,
-      scanCodesEnabled: true, isActive: true,
+      scanCodesEnabled: true, photosEnabled: false, isActive: true,
     }),
     toForm: (rt) => ({
       key: rt.key,
@@ -110,6 +116,7 @@ export function ResourceTypeEditDialog({
       hasDirectoryProfile: rt.hasDirectoryProfile,
       singleGroupMembership: rt.singleGroupMembership,
       scanCodesEnabled: rt.scanCodesEnabled,
+      photosEnabled: rt.photosEnabled,
       isActive: rt.isActive,
     }),
     mutation,
@@ -123,6 +130,7 @@ export function ResourceTypeEditDialog({
         hasDirectoryProfile: form.hasDirectoryProfile,
         singleGroupMembership: form.singleGroupMembership,
         scanCodesEnabled: form.scanCodesEnabled,
+        photosEnabled: form.photosEnabled,
       };
       return rt
         ? { id: rt.id, data: { ...shared, isActive: form.isActive } }

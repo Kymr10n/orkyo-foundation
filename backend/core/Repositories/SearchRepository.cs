@@ -88,6 +88,8 @@ public class SearchRepository : ISearchRepository
                   WHERE {source}.entity_type = 'resource'
                     AND a.owner_type = '{AssetOwnerTypes.Resource}' AND a.owner_id = {source}.entity_id
                     AND a.asset_type = '{AssetTypes.Photo}'
+                    AND EXISTS (SELECT 1 FROM resource_types rt
+                                 WHERE rt.key = {source}.resource_type_key AND rt.photos_enabled)
                   LIMIT 1) AS photo_checksum";
 
     // Both builders filter with index-served predicates only (fts @@, trigram %, ILIKE) and

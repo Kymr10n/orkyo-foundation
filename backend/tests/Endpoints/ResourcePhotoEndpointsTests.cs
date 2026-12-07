@@ -128,6 +128,39 @@ public class ResourcePhotoEndpointsTests
     }
 
     [Fact]
+    public async Task Upload_IsRefusedWhenTheTypeHasPhotosOff_AndSwitchingOffHidesAStoredPhoto()
+    {
+        var type = await TestHelpers.CreateResourceTypeAsync(_client);
+        var created = await _client.PostAsJsonAsync("/api/resources", new CreateResourceRequest
+        {
+            ResourceTypeKey = type.Key,
+            Name = $"Mach-{Guid.NewGuid():N}"[..20],
+            AllocationMode = AllocationModes.Exclusive,
+        });
+        created.StatusCode.Should().Be(HttpStatusCode.Created);
+        var machine = (await created.Content.ReadFromJsonAsync<ResourceInfo>(TestHelpers.JsonOpts))!;
+
+        // Off by default for a tenant-made type: the upload is a conflict, not a validation error.
+        var refused = await _client.PostAsync($"/api/resources/{machine.Id}/photo",
+            Multipart(TestImageFactory.Png(10, 10), "image/png", "m.png"));
+        refused.StatusCode.Should().Be(HttpStatusCode.Conflict);
+
+        (await _client.PutAsJsonAsync($"/api/resource-types/{type.Id}",
+            new UpdateResourceTypeRequest { PhotosEnabled = true })).EnsureSuccessStatusCode();
+        (await _client.PostAsync($"/api/resources/{machine.Id}/photo",
+            Multipart(TestImageFactory.Png(10, 10), "image/png", "m.png"))).EnsureSuccessStatusCode();
+        (await _client.GetFromJsonAsync<ResourceInfo>($"/api/resources/{machine.Id}", TestHelpers.JsonOpts))!
+            .PhotoChecksum.Should().NotBeNull();
+
+        // Off again: the bytes stay, the read reports no photo.
+        (await _client.PutAsJsonAsync($"/api/resource-types/{type.Id}",
+            new UpdateResourceTypeRequest { PhotosEnabled = false })).EnsureSuccessStatusCode();
+        (await _client.GetFromJsonAsync<ResourceInfo>($"/api/resources/{machine.Id}", TestHelpers.JsonOpts))!
+            .PhotoChecksum.Should().BeNull();
+        (await CountPhotosAsync(machine.Id)).Should().Be(1);
+    }
+
+    [Fact]
     public async Task Upload_RejectsANonImage()
     {
         var person = await TestHelpers.CreatePersonAsync(_client);

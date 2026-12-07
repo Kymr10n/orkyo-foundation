@@ -6,6 +6,9 @@ public interface IAssetRepository
 {
     Task<bool> OwnerExistsAsync(string ownerType, Guid ownerId, CancellationToken ct = default);
 
+    /// <summary>Whether the resource's type has photos switched on. False for an unknown resource.</summary>
+    Task<bool> ResourceAcceptsPhotoAsync(Guid resourceId, CancellationToken ct = default);
+
     Task<AssetInfo?> GetForOwnerAsync(
         Guid tenantId,
         string ownerType,

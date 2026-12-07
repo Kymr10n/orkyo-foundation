@@ -121,6 +121,10 @@ public class AssetStorageService(
         ImageKind kind, Guid tenantId, Guid ownerId, UploadImageRequest request, Guid? userId, CancellationToken ct)
     {
         await EnsureOwnerAsync(kind, ownerId, ct);
+        // The type's switch gates writes only: a photo stored before the switch went off is kept,
+        // and the reads hide it by joining the flag themselves.
+        if (kind == Photo && !await assetRepository.ResourceAcceptsPhotoAsync(ownerId, ct))
+            throw new ConflictException("This resource type does not carry photos. Switch photos on for the type first.");
 
         var settings = await settingsService.GetSettingsAsync(ct);
         var validated = await ValidateImageAsync(kind, request, settings, ct);

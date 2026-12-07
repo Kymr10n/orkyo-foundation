@@ -34,6 +34,17 @@ public class AssetRepository(
         return await cmd.ExecuteScalarAsync(ct) is not null;
     }
 
+    public async Task<bool> ResourceAcceptsPhotoAsync(Guid resourceId, CancellationToken ct = default)
+    {
+        await using var conn = connectionFactory.CreateOrgConnection(orgContext);
+        await conn.OpenAsync(ct);
+
+        await using var cmd = new NpgsqlCommand(
+            "SELECT rt.photos_enabled FROM resources r JOIN resource_types rt ON rt.id = r.resource_type_id WHERE r.id = @id", conn);
+        cmd.Parameters.AddWithValue("id", resourceId);
+        return await cmd.ExecuteScalarAsync(ct) is true;
+    }
+
     public async Task<AssetInfo?> GetForOwnerAsync(
         Guid tenantId,
         string ownerType,

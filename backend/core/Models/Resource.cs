@@ -35,6 +35,12 @@ public record ResourceTypeInfo
     /// Not <c>required</c>, so callers built against an earlier minor version still compile.
     /// </summary>
     public bool ScanCodesEnabled { get; init; }
+    /// <summary>
+    /// Resources of this type carry a photo, shown in the list, the search and the edit dialog.
+    /// Off, a stored photo is kept but reads report none and an upload is refused.
+    /// Not <c>required</c>, for the same reason as <see cref="ScanCodesEnabled"/>.
+    /// </summary>
+    public bool PhotosEnabled { get; init; }
     public required bool IsSystem { get; init; }
     public required bool IsActive { get; init; }
     public DateTime CreatedAt { get; init; }
@@ -123,6 +129,7 @@ public record CreateResourceTypeRequest
     public bool HasDirectoryProfile { get; init; }
     public bool SingleGroupMembership { get; init; }
     public bool ScanCodesEnabled { get; init; } = true;
+    public bool PhotosEnabled { get; init; }
 }
 
 public record UpdateResourceTypeRequest
@@ -135,6 +142,7 @@ public record UpdateResourceTypeRequest
     public bool? HasDirectoryProfile { get; init; }
     public bool? SingleGroupMembership { get; init; }
     public bool? ScanCodesEnabled { get; init; }
+    public bool? PhotosEnabled { get; init; }
     public string? Description { get; init; }
     public string? Icon { get; init; }
     public bool? IsActive { get; init; }

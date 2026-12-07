@@ -17,6 +17,11 @@ orkyo-saas). The format follows [Keep a Changelog](https://keepachangelog.com/en
   knows when to show the picture and when its cache is stale. Migration 2030 (expand) widens
   the asset owner and type checks and replaces the floorplan-only unique index with one over
   every asset type.
+- **Per-type switch "Can have a photo".** `photosEnabled` on a resource type decides whether its
+  resources carry a photo. Migration 2050 (expand) adds the column, off by default and on for
+  directory types (people); the catalog ships it on for People only and the seed does the same.
+  Off, an upload is refused with 409, and a photo stored earlier is kept but no longer reported
+  or shown. The flag sits with the other behaviour flags in the type's edit dialog.
 - **Frontend: upload a photo from the edit dialog; see it in the list and the search.** An
   existing resource's edit dialog opens with a photo section: editors upload, replace or remove
   the picture, readers see it. The browser scales the picture down to 512 px before upload, so

@@ -106,12 +106,14 @@ public class ResourceRepository(
             SELECT m.resource_group_id FROM resource_group_members m
              WHERE m.resource_id = r.id LIMIT 1) gm ON TRUE";
 
-    // The resource's photo, when it has one (migration 2030). One row at most: the unique index
-    // over (tenant, owner, asset type) guarantees it, the LIMIT only documents that.
+    // The resource's photo, when it has one and its type shows photos (migrations 2030, 2050).
+    // One row at most: the unique index over (tenant, owner, asset type) guarantees it, the
+    // LIMIT only documents that.
     private const string PhotoLateral =
         $@" LEFT JOIN LATERAL (
             SELECT a.checksum_sha256 FROM assets a
-             WHERE a.owner_type = '{AssetOwnerTypes.Resource}' AND a.owner_id = r.id
+             WHERE rt.photos_enabled
+               AND a.owner_type = '{AssetOwnerTypes.Resource}' AND a.owner_id = r.id
                AND a.asset_type = '{AssetTypes.Photo}'
              LIMIT 1) ph ON TRUE";
 

@@ -173,7 +173,9 @@ export function ResourceEditDialog({
       dirty={isDirty}
     >
       {/* A photo is an asset of the resource, so there is nothing to attach it to while creating. */}
-      {resource && <ResourcePhotoSection resource={resource} resourceType={resourceType} />}
+      {resource && resourceType.photosEnabled && (
+        <ResourcePhotoSection resource={resource} resourceType={resourceType} />
+      )}
 
       <div className="space-y-2">
         <Label htmlFor="resource-name">Name</Label>

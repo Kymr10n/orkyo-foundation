@@ -193,11 +193,11 @@ public static class PresetApplier
             INSERT INTO resource_types
                 (key, display_name, display_name_plural, description, icon,
                  has_geometry, has_directory_profile, single_group_membership, scan_codes_enabled,
-                 is_system, is_active)
+                 photos_enabled, is_system, is_active)
             VALUES
                 (@key, @displayName, @displayNamePlural, @description, @icon,
                  @hasGeometry, @hasDirectoryProfile, @singleGroupMembership, @scanCodesEnabled,
-                 false, true)
+                 @photosEnabled, false, true)
             ON CONFLICT (key) DO UPDATE SET is_active = true, updated_at = CURRENT_TIMESTAMP
             RETURNING id, has_geometry, has_directory_profile", conn, tx);
         cmd.Parameters.AddWithValue("key", type.Key);
@@ -211,6 +211,8 @@ public static class PresetApplier
         cmd.Parameters.AddWithValue("singleGroupMembership", spec?.SingleGroupMembership ?? type.SingleGroupMembership);
         // People rarely carry a sticker; the same default the catalog activation uses.
         cmd.Parameters.AddWithValue("scanCodesEnabled", !hasDirectoryProfile);
+        // Faces for people; the catalog entry decides for a shipped type, like migration 2050.
+        cmd.Parameters.AddWithValue("photosEnabled", spec?.PhotosEnabled ?? hasDirectoryProfile);
 
         await using var reader = await cmd.ExecuteReaderAsync();
         await reader.ReadAsync();

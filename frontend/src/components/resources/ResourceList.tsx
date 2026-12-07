@@ -154,12 +154,14 @@ export function ResourceList({ resourceType }: ResourceListProps) {
       meta: { filter: { type: 'text' } },
       cell: ({ row }) => (
         <div className="flex items-center gap-2">
-          <ResourceAvatar
-            resourceId={row.original.id}
-            photoChecksum={row.original.photoChecksum}
-            icon={typeIcon}
-            size="sm"
-          />
+          {resourceType.photosEnabled && (
+            <ResourceAvatar
+              resourceId={row.original.id}
+              photoChecksum={row.original.photoChecksum}
+              icon={typeIcon}
+              size="sm"
+            />
+          )}
           <span className="font-medium">{row.original.name}</span>
           {!row.original.isActive && <StatusBadge status="inactive" label="Inactive" />}
         </div>
