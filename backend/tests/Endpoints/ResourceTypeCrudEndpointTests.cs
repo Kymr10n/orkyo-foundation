@@ -127,7 +127,7 @@ public class ResourceTypeCrudEndpointTests
         var types = await _client.GetFromJsonAsync<List<ResourceTypeInfo>>("/api/resource-types");
 
         Assert.Equal("Box", Assert.Single(types!, t => t.Key == "space").Icon);
-        Assert.Equal("Users", Assert.Single(types!, t => t.Key == "person").Icon);
+        Assert.Equal("User", Assert.Single(types!, t => t.Key == "person").Icon);
         Assert.Equal("Wrench", Assert.Single(types!, t => t.Key == "tool").Icon);
     }
 

@@ -15,6 +15,7 @@ import {
 import { cn } from "@foundation/src/lib/utils";
 import {
   Box,
+  Briefcase,
   ChevronLeft,
   ChevronRight,
   LayoutDashboard,
@@ -24,7 +25,6 @@ import {
   Settings,
   Boxes,
   ShieldCheck,
-  Users,
 } from "lucide-react";
 import { Link, useLocation } from "react-router";
 
@@ -34,7 +34,8 @@ import { Link, useLocation } from "react-router";
 const resourceNavItems = [
   { to: ROUTE_HOME, label: "Utilization", icon: LayoutDashboard },
   { to: ROUTE_STATIONS, label: "Stations", icon: Box },
-  { to: ROUTE_ASSETS, label: "Assets", icon: Users },
+  // The class, not its best-known member: people are one asset type among tools and vehicles.
+  { to: ROUTE_ASSETS, label: "Assets", icon: Briefcase },
 ];
 
 const workNavItems = [

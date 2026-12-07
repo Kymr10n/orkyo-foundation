@@ -144,7 +144,7 @@ public static class ResourceTypeCatalog
         new(
             Key: "person", DisplayName: "Person", DisplayNamePlural: "People",
             Description: "Operators, fitters and everyone else who does the work.",
-            Icon: "Users", Category: CatalogCategory.Mobile,
+            Icon: "User", Category: CatalogCategory.Mobile,
             HasGeometry: false, HasDirectoryProfile: true, SingleGroupMembership: false,
             // The same fields the demo seed defines (TenantConfigFactory), so a seeded tenant
             // and a catalog activation agree. department/job_title are NOT here: they bind

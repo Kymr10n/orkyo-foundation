@@ -23,7 +23,7 @@ vi.mock('@foundation/src/hooks/useResourceTypes', () => ({
   useResourceTypes: () => ({
     data: [
       { key: 'space', displayNamePlural: 'Spaces', hasGeometry: true, icon: 'Armchair' },
-      { key: 'person', displayNamePlural: 'People', hasGeometry: false, icon: 'Users' },
+      { key: 'person', displayNamePlural: 'People', hasGeometry: false, icon: 'User' },
       { key: 'tool', displayNamePlural: 'Tools', hasGeometry: false, icon: 'Wrench' },
       { key: 'delivery_van', displayNamePlural: 'Vans', hasGeometry: false, icon: null },
     ],
@@ -416,7 +416,7 @@ describe('CommandPalette', () => {
       await waitFor(() =>
         expect(rowOf('Ada').querySelector('img')).toHaveAttribute('src', 'data:image/png;base64,AAAA'));
       expect(rowOf('Bob').querySelector('img')).toBeNull();
-      expect(rowOf('Bob').querySelector('svg')).toHaveClass('lucide-users');
+      expect(rowOf('Bob').querySelector('svg')).toHaveClass('lucide-user');
     });
   });
 
