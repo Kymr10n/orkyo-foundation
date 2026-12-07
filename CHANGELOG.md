@@ -8,6 +8,8 @@ orkyo-saas). The format follows [Keep a Changelog](https://keepachangelog.com/en
 
 ## [Unreleased]
 
+## [2.2.0] — 2026-12-07
+
 ### Added
 - **A photo on every resource.** `POST`, `GET`, `GET /metadata` and `DELETE` on
   `/api/resources/{id}/photo` store, serve and remove one picture per resource — a person's
