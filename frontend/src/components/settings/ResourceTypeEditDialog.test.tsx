@@ -36,6 +36,25 @@ describe('ResourceTypeEditDialog — QR codes flag', () => {
     );
   });
 
+  it('starts a new type with photos off and sends the flag when switched on', async () => {
+    api.createResourceType.mockResolvedValue({ ...machineResourceType, photosEnabled: true });
+    renderDialog(null);
+
+    const user = userEvent.setup();
+    const flag = screen.getByLabelText('Can have a photo');
+    expect(flag).not.toBeChecked();
+    await user.click(flag);
+    await user.type(screen.getByLabelText('Name'), 'Camera');
+    await user.type(screen.getByLabelText('Plural name'), 'Cameras');
+    await user.clear(screen.getByLabelText('Key'));
+    await user.type(screen.getByLabelText('Key'), 'camera');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+
+    await waitFor(() =>
+      expect(api.createResourceType).toHaveBeenCalledWith(expect.objectContaining({ photosEnabled: true })),
+    );
+  });
+
   it('starts a new type with QR codes on', async () => {
     const user = userEvent.setup();
     api.createResourceType.mockResolvedValue(machineResourceType);

@@ -61,6 +61,7 @@ public static class FoundationEndpointExtensions
         app.MapListDefinitionEndpoints();
         app.MapListInstanceEndpoints();
         app.MapResourceEndpoints();
+        app.MapResourcePhotoEndpoints();
         app.MapResourceGroupEndpoints();
         app.MapResourceGroupMemberEndpoints();
         app.MapResourceTypeEndpoints();

@@ -127,8 +127,33 @@ public class ResourceTypeCrudEndpointTests
         var types = await _client.GetFromJsonAsync<List<ResourceTypeInfo>>("/api/resource-types");
 
         Assert.Equal("Box", Assert.Single(types!, t => t.Key == "space").Icon);
-        Assert.Equal("Users", Assert.Single(types!, t => t.Key == "person").Icon);
+        Assert.Equal("User", Assert.Single(types!, t => t.Key == "person").Icon);
         Assert.Equal("Wrench", Assert.Single(types!, t => t.Key == "tool").Icon);
+    }
+
+    [Fact]
+    public async Task PhotosFlag_IsOnForPeopleOnly_AndRoundTrips()
+    {
+        // Migration 2050: on for directory types, off for everything else.
+        var types = await _client.GetFromJsonAsync<List<ResourceTypeInfo>>("/api/resource-types");
+        Assert.True(Assert.Single(types!, t => t.Key == "person").PhotosEnabled);
+        Assert.False(Assert.Single(types!, t => t.Key == "tool").PhotosEnabled);
+
+        var response = await _client.PostAsJsonAsync("/api/resource-types", new CreateResourceTypeRequest
+        {
+            Key = TestHelpers.UniqueKey("pictured"),
+            DisplayName = "Pictured",
+            DisplayNamePlural = "Pictured",
+        });
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        var type = (await response.Content.ReadFromJsonAsync<ResourceTypeInfo>())!;
+        Assert.False(type.PhotosEnabled);
+
+        var updated = await _client.PutAsJsonAsync($"/api/resource-types/{type.Id}",
+            new UpdateResourceTypeRequest { PhotosEnabled = true });
+
+        Assert.Equal(HttpStatusCode.OK, updated.StatusCode);
+        Assert.True((await updated.Content.ReadFromJsonAsync<ResourceTypeInfo>())!.PhotosEnabled);
     }
 
     [Fact]

@@ -33,7 +33,9 @@ public sealed record CatalogTypeSpec(
     bool HasGeometry,
     bool HasDirectoryProfile,
     bool SingleGroupMembership,
-    IReadOnlyList<CatalogFieldSpec> Fields);
+    IReadOnlyList<CatalogFieldSpec> Fields,
+    /// <summary>Only people ship with a photo; a machine type turns it on in Configuration.</summary>
+    bool PhotosEnabled = false);
 
 /// <summary>
 /// The product-shipped resource type catalog. No type is built in any more: a fresh tenant has
@@ -144,7 +146,7 @@ public static class ResourceTypeCatalog
         new(
             Key: "person", DisplayName: "Person", DisplayNamePlural: "People",
             Description: "Operators, fitters and everyone else who does the work.",
-            Icon: "Users", Category: CatalogCategory.Mobile,
+            Icon: "User", Category: CatalogCategory.Mobile,
             HasGeometry: false, HasDirectoryProfile: true, SingleGroupMembership: false,
             // The same fields the demo seed defines (TenantConfigFactory), so a seeded tenant
             // and a catalog activation agree. department/job_title are NOT here: they bind
@@ -154,7 +156,8 @@ public static class ResourceTypeCatalog
                 new("badge_number", "Badge number", CustomFieldDataTypes.Text, 10),
                 new("certified_until", "Certified until", CustomFieldDataTypes.Date, 20),
                 new("night_shift", "Night shift", CustomFieldDataTypes.Boolean, 30),
-            ]),
+            ],
+            PhotosEnabled: true),
         new(
             Key: "tool", DisplayName: "Tool", DisplayNamePlural: "Tools",
             Description: "Mobile equipment: hand tools, measurement devices, lifting gear.",

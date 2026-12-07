@@ -22,6 +22,12 @@ public record SearchResult
     /// because it does not own the frontend's URL structure and its guesses had drifted.
     /// </summary>
     public string? ResourceTypeKey { get; init; }
+    /// <summary>
+    /// For resource results: the SHA-256 of the resource's photo, null when it has none (and for
+    /// every other result). The client shows the photo in place of the type icon and keys its
+    /// cache on the value. See <see cref="ResourceInfo.PhotoChecksum"/>.
+    /// </summary>
+    public string? PhotoChecksum { get; init; }
 }
 
 

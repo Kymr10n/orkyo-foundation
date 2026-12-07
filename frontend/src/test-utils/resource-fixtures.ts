@@ -11,6 +11,7 @@ export const machineResourceType: ResourceTypeInfo = {
   hasDirectoryProfile: false,
   singleGroupMembership: false,
   scanCodesEnabled: true,
+  photosEnabled: false,
   isSystem: false,
   isActive: true,
   createdAt: '2026-01-01T00:00:00Z',

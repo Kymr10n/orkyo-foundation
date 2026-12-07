@@ -59,6 +59,9 @@ export interface ResourceInfo extends ResourcePlacement, ResourceDirectory {
   groupId?: string | null;
   /** Read-only: linking a user is its own operation with its own checks. */
   linkedUserId?: string | null;
+  /** Read-only: the SHA-256 of the resource's photo, null without one. Shown via
+   * `useResourcePhotoDataUrl`; a replaced photo changes the value. */
+  photoChecksum?: string | null;
   createdAt: string;
   updatedAt: string;
   /** Row version for optimistic concurrency: pass it to the update call, which sends it as

@@ -28,10 +28,11 @@ public class RequestValidatorCoverageTests
         "Api.Endpoints.UpdateNotificationPreferencesRequest",  // single bool opt-out flag
 
         // --- invariants owned elsewhere: a static validator would duplicate the real policy ---
-        // Server-constructed from the multipart form in FloorplanEndpoints (never model-bound),
-        // and its rules are settings-driven — size cap and MIME allowlist come from tenant
-        // settings via FloorplanUploadValidationPolicy, which no static validator can express.
-        "Api.Models.UploadFloorplanRequest",
+        // Server-constructed from the multipart form in FloorplanEndpoints and
+        // ResourcePhotoEndpoints (never model-bound), and its rules are settings-driven — size
+        // cap and MIME allowlist come from tenant settings via FloorplanUploadValidationPolicy,
+        // which no static validator can express.
+        "Api.Models.UploadImageRequest",
 
         // --- AI assistant: free-form or internal, with limits a static validator cannot hold ---
         // A chat turn is prose plus an opaque transcript the server itself produced. What

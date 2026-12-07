@@ -8,7 +8,7 @@ namespace Orkyo.Foundation.Seed;
 
 public sealed record SeedReport(
     int Sites, int Spaces, int FloorplanAssets, int SpaceGroups, int SpaceGroupMembers,
-    int JobTitles, int Departments, int People,
+    int JobTitles, int Departments, int People, int PersonPhotos,
     int PersonGroups, int PersonGroupMembers,
     int Criteria,
     int Requests, int Assignments, TimeSpan Duration,
@@ -73,6 +73,7 @@ public static class SeedRunner
         var jobTitles = orgLists.JobTitles;
         var departments = orgLists.Departments;
         var people = await PeopleFactories.SeedPeopleAsync(conn, scale, faker, personTypeId);
+        var personPhotos = await AvatarFactory.SeedPersonPhotosAsync(conn, opts.TenantId, people);
 
         // ── The relatable year: coherent per-facility operations exercising every aspect ──
         var facilities = Narrative.FacilityModel.All;
@@ -144,6 +145,7 @@ public static class SeedRunner
             JobTitles: jobTitles.Count,
             Departments: departments.Count,
             People: people.Count,
+            PersonPhotos: personPhotos,
             PersonGroups: personGroups.Count,
             PersonGroupMembers: personGroupMemberCount,
             Criteria: skillCriteria.Count,

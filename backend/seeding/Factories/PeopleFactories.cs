@@ -41,7 +41,7 @@ public static class PeopleFactories
         ResourceTypeSeedHelpers.UpsertResourceTypeAsync(
             conn, tx, "person", "Person", "People",
             "Operators, fitters and everyone else who does the work.",
-            "Users", hasDirectoryProfile: true);
+            "User", hasDirectoryProfile: true, photosEnabled: true);
 
     /// <summary>
     /// Job titles and departments, seeded as the two organization lists migration 1820 defines.

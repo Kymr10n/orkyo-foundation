@@ -23,6 +23,7 @@ import { ErrorAlert } from '@foundation/src/components/ui/ErrorAlert';
 import { CustomFieldInput } from './CustomFieldInput';
 import { ResourceDirectoryFields, type DirectoryFormValues } from './ResourceDirectoryFields';
 import { ResourceScanCodesSection } from './ResourceScanCodesSection';
+import { ResourcePhotoSection } from './ResourcePhotoSection';
 import { isValidEmail } from '@foundation/src/lib/utils/validation';
 
 interface ResourceEditDialogProps {
@@ -171,6 +172,11 @@ export function ResourceEditDialog({
       error={error}
       dirty={isDirty}
     >
+      {/* A photo is an asset of the resource, so there is nothing to attach it to while creating. */}
+      {resource && resourceType.photosEnabled && (
+        <ResourcePhotoSection resource={resource} resourceType={resourceType} />
+      )}
+
       <div className="space-y-2">
         <Label htmlFor="resource-name">Name</Label>
         <Input

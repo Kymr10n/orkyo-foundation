@@ -10,11 +10,3 @@ public record SiteInfo
     public DateTime CreatedAt { get; init; }
     public DateTime UpdatedAt { get; init; }
 }
-
-public record UploadFloorplanRequest
-{
-    public required Stream Content { get; init; }
-    public required string FileName { get; init; }
-    public required string ContentType { get; init; }
-    public long ContentLength { get; init; }
-}

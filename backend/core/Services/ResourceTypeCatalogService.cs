@@ -93,6 +93,7 @@ public class ResourceTypeCatalogService(
                     SingleGroupMembership = spec.SingleGroupMembership,
                     // People rarely carry a sticker; the same default the 1990 backfill uses.
                     ScanCodesEnabled = !spec.HasDirectoryProfile,
+                    PhotosEnabled = spec.PhotosEnabled,
                 }, ct);
             }
             catch (Npgsql.PostgresException pg) when (pg.SqlState == Npgsql.PostgresErrorCodes.UniqueViolation)

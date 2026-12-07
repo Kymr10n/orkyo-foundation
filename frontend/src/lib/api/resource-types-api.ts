@@ -27,6 +27,8 @@ export interface ResourceTypeInfo {
   singleGroupMembership: boolean;
   /** QR stickers can be linked to its resources, and a scan finds them. */
   scanCodesEnabled: boolean;
+  /** Its resources carry a photo, shown in the list, the search and the edit dialog. */
+  photosEnabled: boolean;
   /** Historical flag — no type is system-owned any more; the server always sends false. */
   isSystem: boolean;
   isActive: boolean;
@@ -45,6 +47,7 @@ export interface CreateResourceTypeRequest {
   hasDirectoryProfile?: boolean;
   singleGroupMembership?: boolean;
   scanCodesEnabled?: boolean;
+  photosEnabled?: boolean;
 }
 
 export interface UpdateResourceTypeRequest {
@@ -57,6 +60,7 @@ export interface UpdateResourceTypeRequest {
   hasDirectoryProfile?: boolean;
   singleGroupMembership?: boolean;
   scanCodesEnabled?: boolean;
+  photosEnabled?: boolean;
   isActive?: boolean;
 }
 
