@@ -40,7 +40,17 @@ public sealed class MemberResourceService(
 
     public async Task UnlinkAsync(Guid tenantId, Guid userId, CancellationToken ct = default)
     {
-        await repository.UnlinkAsync(tenantId, userId, ct);
+        // Best-effort, like the stub and the member sync: the removal of the membership is the
+        // operation, the resource is its shadow. A tenant whose database is not reachable (still
+        // provisioning, being deleted) must not turn a removal into a 500.
+        try
+        {
+            await repository.UnlinkAsync(tenantId, userId, ct);
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "Failed to deactivate the member resource of {UserId} in tenant {TenantId}", userId, tenantId);
+        }
         identityCacheEvictor.EvictStub(userId, tenantId);
     }
 }
