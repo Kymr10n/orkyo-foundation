@@ -89,7 +89,8 @@ public sealed class InvitationService : IInvitationService
                 return new InviteUserResult.AlreadyMember();
             }
 
-            await _tenantUserService.CreateUserStubInTenantDatabaseAsync(tenant, existingUserId.Value, email, ct);
+            // No display name here: the tenant mirror learns it on the member's first request.
+            await _tenantUserService.EnsureMemberAsync(tenant, existingUserId.Value, email, displayName: null, ct);
             await tx.CommitAsync(ct);
 
             _logger.LogInformation("Added existing user {UserId} to tenant {TenantId} with role {Role}", existingUserId.Value, tenant.OrgId, role);
@@ -232,7 +233,7 @@ public sealed class InvitationService : IInvitationService
 
             await transaction.CommitAsync(ct);
 
-            await _tenantUserService.CreateUserStubInTenantDatabaseAsync(org, userId, email, ct);
+            await _tenantUserService.EnsureMemberAsync(org, userId, email, displayName, ct);
 
             var user = new Models.User
             {

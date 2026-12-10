@@ -67,8 +67,8 @@ public class BffSignInAuditTests
         await Invoke();
 
         // Stub ensured (FK), then event attributed to the user in the tenant's own DB.
-        _tenantUsers.Verify(s => s.CreateUserStubInTenantDatabaseAsync(
-            It.Is<OrgContext>(o => o.OrgId == tenantId), _userId, "u@test.com", It.IsAny<CancellationToken>()), Times.Once);
+        _tenantUsers.Verify(s => s.EnsureMemberAsync(
+            It.Is<OrgContext>(o => o.OrgId == tenantId), _userId, "u@test.com", It.IsAny<string?>(), It.IsAny<CancellationToken>()), Times.Once);
         _tenantUsers.Verify(s => s.RecordAuditEventAsync(
             It.Is<OrgContext>(o => o.OrgId == tenantId), "session.signed_in", _userId,
             "tenant", tenantId.ToString(), It.IsAny<object?>(), It.IsAny<CancellationToken>()), Times.Once);

@@ -41,6 +41,13 @@ public record ResourceTypeInfo
     /// Not <c>required</c>, for the same reason as <see cref="ScanCodesEnabled"/>.
     /// </summary>
     public bool PhotosEnabled { get; init; }
+    /// <summary>
+    /// Every workspace member gets one resource of this type, linked to their account
+    /// (<see cref="ResourceInfo.LinkedUserId"/>). Allowed only on a mobile type with directory
+    /// details, and on at most one type per tenant; both are database invariants (migration 2060).
+    /// Not <c>required</c>, for the same reason as <see cref="ScanCodesEnabled"/>.
+    /// </summary>
+    public bool MemberResourcesEnabled { get; init; }
     public required bool IsSystem { get; init; }
     public required bool IsActive { get; init; }
     public DateTime CreatedAt { get; init; }
@@ -130,6 +137,7 @@ public record CreateResourceTypeRequest
     public bool SingleGroupMembership { get; init; }
     public bool ScanCodesEnabled { get; init; } = true;
     public bool PhotosEnabled { get; init; }
+    public bool MemberResourcesEnabled { get; init; }
 }
 
 public record UpdateResourceTypeRequest
@@ -143,6 +151,7 @@ public record UpdateResourceTypeRequest
     public bool? SingleGroupMembership { get; init; }
     public bool? ScanCodesEnabled { get; init; }
     public bool? PhotosEnabled { get; init; }
+    public bool? MemberResourcesEnabled { get; init; }
     public string? Description { get; init; }
     public string? Icon { get; init; }
     public bool? IsActive { get; init; }

@@ -100,6 +100,9 @@ public sealed class UserPurgeRepository
         await tenantDb.OpenAsync(ct);
         await using var tx = await tenantDb.BeginTransactionAsync(ct);
 
+        // Before the mirror row goes: the FK would only null the link and leave the person active.
+        await MemberResourceSql.UnlinkAsync(tenantDb, tx, userId, ct);
+
         foreach (var sql in TenantPurgeStatements)
         {
             await using var cmd = new NpgsqlCommand(sql, tenantDb, tx);

@@ -15,4 +15,10 @@ public static class IdentityCacheKeys
 
     /// <summary>A user's cached role in one tenant (a <c>TenantRole</c>).</summary>
     public static string Role(Guid userId, Guid tenantId) => $"{Prefix}role:{userId}:{tenantId}";
+
+    /// <summary>
+    /// The user's row in one tenant database is known to exist (a <c>bool</c>). Evicted when the
+    /// member is removed, so a re-add re-runs the member sync instead of waiting out the TTL.
+    /// </summary>
+    public static string Stub(Guid userId, Guid tenantId) => $"{Prefix}stub:{userId}:{tenantId}";
 }

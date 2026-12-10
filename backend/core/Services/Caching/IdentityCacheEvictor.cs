@@ -30,6 +30,9 @@ public sealed class IdentityCacheEvictor(
     /// </summary>
     public void EvictPrincipal(string externalSubject) => Evict(IdentityCacheKeys.Principal(externalSubject));
 
+    /// <summary>Evicts the "tenant row exists" mark of a user in one tenant, everywhere.</summary>
+    public void EvictStub(Guid userId, Guid tenantId) => Evict(IdentityCacheKeys.Stub(userId, tenantId));
+
     private void Evict(string key)
     {
         cache.Remove(key);

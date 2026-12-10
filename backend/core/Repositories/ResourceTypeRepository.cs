@@ -48,7 +48,7 @@ public class ResourceTypeRepository(OrgContext orgContext, IOrgDbConnectionFacto
 {
     private const string SelectColumns =
         "id, key, display_name, display_name_plural, description, icon, has_geometry, "
-        + "has_directory_profile, single_group_membership, scan_codes_enabled, photos_enabled, is_system, is_active, created_at, updated_at";
+        + "has_directory_profile, single_group_membership, scan_codes_enabled, photos_enabled, member_resources_enabled, is_system, is_active, created_at, updated_at";
 
     public async Task<IReadOnlyList<string>> GetPlaceableKeysAsync(CancellationToken ct = default)
     {
@@ -87,10 +87,10 @@ public class ResourceTypeRepository(OrgContext orgContext, IOrgDbConnectionFacto
         return (await db.QuerySingleOrDefaultAsync(
             $@"INSERT INTO resource_types (key, display_name, display_name_plural, description, icon,
                                              has_geometry, has_directory_profile, single_group_membership,
-                                             scan_codes_enabled, photos_enabled, is_system, is_active)
+                                             scan_codes_enabled, photos_enabled, member_resources_enabled, is_system, is_active)
                VALUES (@key, @displayName, @displayNamePlural, @description, @icon,
                        @hasGeometry, @hasDirectoryProfile, @singleGroupMembership,
-                       @scanCodesEnabled, @photosEnabled, false, true)
+                       @scanCodesEnabled, @photosEnabled, @memberResourcesEnabled, false, true)
                RETURNING {SelectColumns}",
             p =>
             {
@@ -104,6 +104,7 @@ public class ResourceTypeRepository(OrgContext orgContext, IOrgDbConnectionFacto
                 p.AddWithValue("singleGroupMembership", request.SingleGroupMembership);
                 p.AddWithValue("scanCodesEnabled", request.ScanCodesEnabled);
                 p.AddWithValue("photosEnabled", request.PhotosEnabled);
+                p.AddWithValue("memberResourcesEnabled", request.MemberResourcesEnabled);
             }, Map, ct))!;
     }
 
@@ -117,6 +118,7 @@ public class ResourceTypeRepository(OrgContext orgContext, IOrgDbConnectionFacto
         update.SetIfNotNull("single_group_membership", request.SingleGroupMembership);
         update.SetIfNotNull("scan_codes_enabled", request.ScanCodesEnabled);
         update.SetIfNotNull("photos_enabled", request.PhotosEnabled);
+        update.SetIfNotNull("member_resources_enabled", request.MemberResourcesEnabled);
         update.SetIfNotNull("description", request.Description);
         update.SetIfNotNull("icon", request.Icon);
         if (request.IsActive.HasValue) update.Set("is_active", request.IsActive.Value);
@@ -260,6 +262,7 @@ public class ResourceTypeRepository(OrgContext orgContext, IOrgDbConnectionFacto
         SingleGroupMembership = r.GetBoolean(r.GetOrdinal("single_group_membership")),
         ScanCodesEnabled = r.GetBoolean(r.GetOrdinal("scan_codes_enabled")),
         PhotosEnabled = r.GetBoolean(r.GetOrdinal("photos_enabled")),
+        MemberResourcesEnabled = r.GetBoolean(r.GetOrdinal("member_resources_enabled")),
         Description = r.IsDBNull(r.GetOrdinal("description")) ? null : r.GetString(r.GetOrdinal("description")),
         Icon = r.IsDBNull(r.GetOrdinal("icon")) ? null : r.GetString(r.GetOrdinal("icon")),
         IsSystem = r.GetBoolean(r.GetOrdinal("is_system")),

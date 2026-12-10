@@ -33,7 +33,6 @@ public partial class ConventionContractTests
         "core:Services/Reporting/ReportingQueryService.cs",
         "core:Services/SessionService.cs",
         "core:Services/StarterTemplateService.cs",
-        "core:Services/TenantUserService.cs",
         // Writes its lifecycle SQL through the fully-qualified Npgsql.NpgsqlCommand form.
         "core:Services/UserLifecycleService.cs",
         "core:Services/UserManagementService.cs",
@@ -190,6 +189,7 @@ public partial class ConventionContractTests
     /// </summary>
     private static readonly HashSet<string> KnownTenantConnectionByIdentifierFiles = new(StringComparer.Ordinal)
     {
+        "core:Repositories/MemberResourceRepository.cs",       // the removed member's tenant row → db_identifier
         "core:Repositories/PersonalDataExportRepository.cs",   // the person's own memberships → db_identifier
         "core:Repositories/UserPurgeRepository.cs",            // the person's own memberships → db_identifier
         "core:Services/InvitationService.cs",                  // the invitation's tenant row → db_identifier

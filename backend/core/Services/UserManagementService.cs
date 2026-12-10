@@ -48,22 +48,26 @@ public class UserManagementService : IUserManagementService
     private readonly ITenantUserService _tenantUserService;
     private readonly ILogger<UserManagementService> _logger;
     private readonly IdentityCacheEvictor? _identityCacheEvictor;
+    private readonly IMemberResourceService? _memberResources;
 
     /// <param name="identityCacheEvictor">
     /// Evicts the role the request pipeline caches per user and tenant, in every process. Optional only
     /// because orkyo-saas's <c>UserManagementServiceIntegrationTests</c> composes this service by
     /// hand; DI always supplies it.
     /// </param>
+    /// <param name="memberResources">Deactivates a removed member's resource. Optional for the same reason.</param>
     public UserManagementService(
         IDbConnectionFactory connectionFactory,
         ITenantUserService tenantUserService,
         ILogger<UserManagementService> logger,
-        IdentityCacheEvictor? identityCacheEvictor = null)
+        IdentityCacheEvictor? identityCacheEvictor = null,
+        IMemberResourceService? memberResources = null)
     {
         _connectionFactory = connectionFactory;
         _tenantUserService = tenantUserService;
         _logger = logger;
         _identityCacheEvictor = identityCacheEvictor;
+        _memberResources = memberResources;
     }
 
     /// <summary>
@@ -129,6 +133,9 @@ public class UserManagementService : IUserManagementService
             case GuardedMembershipWrite.NoMembership:
                 throw new NotFoundException("User not found");
         }
+
+        if (_memberResources is not null)
+            await _memberResources.UnlinkAsync(org.OrgId, userId, ct);
 
         await _tenantUserService.RecordAuditEventAsync(org, TenantAuditActions.UserRemovedFromTenant, deletedBy, "user", userId.ToString(), ct: ct);
     }
