@@ -30,4 +30,11 @@ public sealed record SeedOptions
     /// asset rows are scoped by <c>assets.tenant_id</c>.
     /// </summary>
     public Guid TenantId { get; init; }
+
+    /// <summary>
+    /// When set, one seeded person carries this email. The seeded People type lists the
+    /// members, so the account that signs in with this address becomes that person on its
+    /// first request instead of a new, bare one. The product seed CLIs know their demo account.
+    /// </summary>
+    public string? MemberEmail { get; init; }
 }
