@@ -13,6 +13,9 @@ namespace Api.Integrations.Keycloak;
 
 public class KeycloakAdminService : IKeycloakAdminService
 {
+    /// <summary>The built-in client scope whose audience the Admin REST API requires since Keycloak 26.8.2.</summary>
+    public const string AdminApiScope = "kc-admin-api";
+
     private readonly HttpClient _httpClient;
     private readonly IConfiguration _configuration;
     private readonly ILogger<KeycloakAdminService> _logger;
@@ -638,12 +641,19 @@ public class KeycloakAdminService : IKeycloakAdminService
             // Use client_credentials grant with the orkyo-backend service account.
             // The service account has realm-management roles (view-users, manage-users)
             // scoped to the orkyo realm — no super-admin credentials required.
+            //
+            // Keycloak 26.8.2 checks that a token used on the Admin REST API was issued for
+            // it (RFC 9700): the realm's built-in `kc-admin-api` scope adds that audience.
+            // The scope is optional on orkyo-backend and requested here only, so a user's
+            // BFF token never carries the admin audience. Realms older than 26.8.2 ignore
+            // an unknown scope name.
             var tokenUrl = $"{_kc.EffectiveInternalBaseUrl}/realms/{_kc.Realm}/protocol/openid-connect/token";
             var content = new FormUrlEncodedContent(new Dictionary<string, string>
             {
                 ["grant_type"] = "client_credentials",
                 ["client_id"] = _kc.BackendClientId,
-                ["client_secret"] = _kc.BackendClientSecret
+                ["client_secret"] = _kc.BackendClientSecret,
+                ["scope"] = AdminApiScope,
             });
 
             using var request = new HttpRequestMessage(HttpMethod.Post, tokenUrl) { Content = content };

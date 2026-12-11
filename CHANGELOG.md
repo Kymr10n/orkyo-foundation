@@ -8,6 +8,14 @@ orkyo-saas). The format follows [Keep a Changelog](https://keepachangelog.com/en
 
 ## [Unreleased]
 
+### Fixed
+- **Admin API calls against Keycloak 26.8.2 answered 401.** Keycloak 26.8.2 checks that a token
+  used on the Admin REST API was issued for it (RFC 9700) and requires the realm's built-in
+  `kc-admin-api` scope. The service-account token request now asks for that scope, which the
+  realm assigns to `orkyo-backend` as an optional scope — so a user's BFF token never carries the
+  admin audience. Without it every lookup, session list, invitation account creation and password
+  reset through the Admin API failed with "User not found in Keycloak".
+
 ## [2.2.0] — 2026-12-07
 
 ### Added
