@@ -33,7 +33,16 @@ public interface IMemberResourceRepository
     /// members without one. Nothing happens for an unknown tenant.
     /// </summary>
     Task UnlinkAsync(Guid tenantId, Guid userId, CancellationToken ct = default);
+
+    /// <summary>
+    /// The linked resource of each listed member that has one, in the org's database. For the
+    /// Users page, which lists members from the control plane.
+    /// </summary>
+    Task<Dictionary<Guid, MemberResourceLink>> FindLinksAsync(OrgContext org, IReadOnlyList<Guid> userIds, CancellationToken ct = default);
 }
+
+/// <summary>A member's linked resource: enough to open it.</summary>
+public sealed record MemberResourceLink(Guid ResourceId, string ResourceTypeKey);
 
 public sealed class MemberResourceRepository(IDbConnectionFactory connectionFactory) : IMemberResourceRepository
 {
@@ -106,6 +115,20 @@ public sealed class MemberResourceRepository(IDbConnectionFactory connectionFact
         await using var tenantDb = connectionFactory.CreateConnectionForDatabase(dbIdentifier);
         await tenantDb.OpenAsync(ct);
         await MemberResourceSql.UnlinkAsync(tenantDb, null, userId, ct);
+    }
+
+    public async Task<Dictionary<Guid, MemberResourceLink>> FindLinksAsync(OrgContext org, IReadOnlyList<Guid> userIds, CancellationToken ct = default)
+    {
+        if (userIds.Count == 0) return [];
+        await using var conn = connectionFactory.CreateOrgConnection(org);
+        var rows = await conn.QueryListAsync(@"
+            SELECT r.id, r.linked_user_id, rt.key
+              FROM resources r
+              JOIN resource_types rt ON rt.id = r.resource_type_id
+             WHERE r.linked_user_id = ANY(@ids)",
+            p => p.AddWithValue("ids", userIds.ToArray()),
+            r => (UserId: r.GetGuid("linked_user_id"), Link: new MemberResourceLink(r.GetGuid("id"), r.GetString("key"))), ct);
+        return rows.ToDictionary(x => x.UserId, x => x.Link);
     }
 
     private async Task<List<(Guid UserId, string Email, string? DisplayName)>> ListActiveMembersAsync(Guid tenantId, CancellationToken ct)

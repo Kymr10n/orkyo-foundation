@@ -164,6 +164,57 @@ public class MemberResourceEndpointTests
         }
     }
 
+    [Fact]
+    public async Task Mine_Is404WithoutALink_AndTheCallersResourceAfterTheSwitch()
+    {
+        var type = await CreateDirectoryTypeAsync();
+        try
+        {
+            Assert.Equal(HttpStatusCode.NotFound, (await _client.GetAsync("/api/resources/mine")).StatusCode);
+
+            Assert.Equal(HttpStatusCode.OK, (await SwitchAsync(type.Id, true)).StatusCode);
+
+            var response = await _client.GetAsync("/api/resources/mine");
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            var mine = (await response.Content.ReadFromJsonAsync<ResourceInfo>(Json))!;
+            Assert.Equal(TestConstants.UserId, mine.LinkedUserId);
+            Assert.Equal(type.Key, mine.ResourceTypeKey);
+        }
+        finally
+        {
+            await SwitchAsync(type.Id, false);
+        }
+    }
+
+    [Fact]
+    public async Task UsersList_CarriesEachMembersLink_AfterTheSwitch()
+    {
+        var type = await CreateDirectoryTypeAsync();
+        try
+        {
+            // Not backfilled: the backfill takes active memberships only.
+            var pendingId = await DatabaseTestUtils.CreateTestUserAsync(
+                $"pending-{Guid.NewGuid():N}@example.com", "Pending Member", TestConstants.TenantSlug, RoleConstants.Editor, active: false);
+            Assert.Equal(HttpStatusCode.OK, (await SwitchAsync(type.Id, true)).StatusCode);
+            var mine = Assert.Single(await ListAsync(type.Key), r => r.LinkedUserId == TestConstants.UserId);
+
+            var response = await _client.GetAsync("/api/users");
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            var users = (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("users").EnumerateArray().ToList();
+
+            var me = Assert.Single(users, u => u.GetProperty("id").GetGuid() == TestConstants.UserId);
+            Assert.Equal(mine.Id, me.GetProperty("linkedResourceId").GetGuid());
+            Assert.Equal(type.Key, me.GetProperty("linkedResourceTypeKey").GetString());
+
+            var pending = Assert.Single(users, u => u.GetProperty("id").GetGuid() == pendingId);
+            Assert.Equal(JsonValueKind.Null, pending.GetProperty("linkedResourceId").ValueKind);
+        }
+        finally
+        {
+            await SwitchAsync(type.Id, false);
+        }
+    }
+
     // ── helpers ──────────────────────────────────────────────────────────────
 
     private async Task<ResourceTypeInfo> CreateDirectoryTypeAsync(bool hasGeometry = false)

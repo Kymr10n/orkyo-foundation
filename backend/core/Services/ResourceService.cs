@@ -19,6 +19,8 @@ public interface IResourceService
         ResourceListFilter filter, int limit, int offset, CancellationToken ct = default);
     /// <summary>Returns the resource with the given ID, or <c>null</c> if not found.</summary>
     Task<ResourceInfo?> GetByIdAsync(Guid id, CancellationToken ct = default);
+    /// <summary>The resource linked to the user's account, or <c>null</c> when there is none.</summary>
+    Task<ResourceInfo?> FindByLinkedUserAsync(Guid userId, CancellationToken ct = default);
     /// <summary>Creates a new resource. Validates allocation mode and availability percent.</summary>
     Task<ResourceInfo> CreateAsync(CreateResourceRequest request, CancellationToken ct = default);
     /// <summary>
@@ -43,6 +45,9 @@ public class ResourceService(
 
     public Task<ResourceInfo?> GetByIdAsync(Guid id, CancellationToken ct = default)
         => resourceRepository.GetByIdAsync(id, ct);
+
+    public Task<ResourceInfo?> FindByLinkedUserAsync(Guid userId, CancellationToken ct = default)
+        => resourceRepository.FindByLinkedUserAsync(userId, ct);
 
     public async Task<ResourceInfo> CreateAsync(CreateResourceRequest request, CancellationToken ct = default)
     {

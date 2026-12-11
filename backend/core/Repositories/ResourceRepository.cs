@@ -25,6 +25,9 @@ public interface IResourceRepository
     Task<(List<ResourceInfo> Items, int Total)> GetPageAsync(
         ResourceListFilter filter, int limit, int offset, CancellationToken ct = default);
     Task<ResourceInfo?> GetByIdAsync(Guid id, CancellationToken ct = default);
+    /// <summary>The resource linked to the user's account, active or not. At most one row:
+    /// uq_resources_linked_user.</summary>
+    Task<ResourceInfo?> FindByLinkedUserAsync(Guid userId, CancellationToken ct = default);
     Task<List<ResourceInfo>> GetByIdsAsync(IReadOnlyList<Guid> ids, CancellationToken ct = default);
     /// <summary>
     /// Inserts a resource, placement columns included — one statement, so a placeable resource
@@ -248,6 +251,14 @@ public class ResourceRepository(
         return await db.QuerySingleOrDefaultAsync(
             $"SELECT {SelectColumns} {ReadFrom} WHERE r.id = @id",
             p => p.AddWithValue("id", id), Map, ct);
+    }
+
+    public async Task<ResourceInfo?> FindByLinkedUserAsync(Guid userId, CancellationToken ct = default)
+    {
+        await using var db = connectionFactory.CreateOrgConnection(orgContext);
+        return await db.QuerySingleOrDefaultAsync(
+            $"SELECT {SelectColumns} {ReadFrom} WHERE r.linked_user_id = @userId",
+            p => p.AddWithValue("userId", userId), Map, ct);
     }
 
     public async Task<List<ResourceInfo>> GetByIdsAsync(IReadOnlyList<Guid> ids, CancellationToken ct = default)

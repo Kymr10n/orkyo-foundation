@@ -22,6 +22,9 @@ public interface IMemberResourceService
     /// instead of waiting out the cache TTL.
     /// </summary>
     Task UnlinkAsync(Guid tenantId, Guid userId, CancellationToken ct = default);
+
+    /// <inheritdoc cref="IMemberResourceRepository.FindLinksAsync"/>
+    Task<Dictionary<Guid, MemberResourceLink>> FindLinksAsync(OrgContext org, IReadOnlyList<Guid> userIds, CancellationToken ct = default);
 }
 
 public sealed class MemberResourceService(
@@ -37,6 +40,9 @@ public sealed class MemberResourceService(
 
     public Task DisableAsync(OrgContext org, Guid resourceTypeId, CancellationToken ct = default) =>
         repository.DisableAsync(org, resourceTypeId, ct);
+
+    public Task<Dictionary<Guid, MemberResourceLink>> FindLinksAsync(OrgContext org, IReadOnlyList<Guid> userIds, CancellationToken ct = default) =>
+        repository.FindLinksAsync(org, userIds, ct);
 
     public async Task UnlinkAsync(Guid tenantId, Guid userId, CancellationToken ct = default)
     {
