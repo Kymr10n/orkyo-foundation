@@ -36,6 +36,7 @@ import { useAuth, type AppUser, type TenantMembership as AuthTenantMembership } 
 import { SecuritySettings } from "@foundation/src/components/settings/SecuritySettings";
 import { NotificationPreferencesSection } from "@foundation/src/components/settings/NotificationPreferencesSection";
 import { DataPrivacySection } from "@foundation/src/components/settings/DataPrivacySection";
+import { MyResourceCard } from "@foundation/src/components/account/MyResourceCard";
 import { FocusedPageLayout } from "@foundation/src/components/layout/FocusedPageLayout";
 import { PageHeader } from "@foundation/src/components/layout/PageHeader";
 import { PageTabs } from "@foundation/src/components/layout/PageTabs";
@@ -549,6 +550,12 @@ export function AccountPage({ accountTabs = [] }: AccountPageProps = {}) {
           <div className="mt-6">
             <NotificationPreferencesSection locked={accountLocked} />
           </div>
+
+          {activeMembership && (
+            <div className="mt-6">
+              <MyResourceCard />
+            </div>
+          )}
 
           <div className="mt-6">
             <DataPrivacySection

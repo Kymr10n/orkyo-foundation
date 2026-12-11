@@ -1,5 +1,6 @@
 import { apiGet, apiPost, apiPut, apiDelete, ifMatch } from '../core/api-client';
 import { API_PATHS } from '../core/api-paths';
+import { ApiError } from '../core/api-utils';
 import type { PagedResult } from '../core/paged-result';
 import { logger } from '../core/logger';
 import type { CustomFieldValue } from './resource-custom-fields-api';
@@ -144,6 +145,16 @@ export async function getResources(
 
 export async function getResource(id: string): Promise<ResourceInfo> {
   return apiGet<ResourceInfo>(API_PATHS.resource(id));
+}
+
+/** The resource linked to the caller's account, or null when there is none (the API answers 404). */
+export async function getMyResource(): Promise<ResourceInfo | null> {
+  try {
+    return await apiGet<ResourceInfo>(API_PATHS.RESOURCES_MINE);
+  } catch (err) {
+    if (err instanceof ApiError && err.status === 404) return null;
+    throw err;
+  }
 }
 
 export async function createResource(request: CreateResourceRequest): Promise<ResourceInfo> {

@@ -61,6 +61,11 @@ export const qk = {
     /** Resources of one type (e.g. the People list; also its own invalidation prefix). */
     byType: (resourceTypeKey: string) => ["resources", resourceTypeKey] as const,
     /**
+     * The caller's own resource. Under the `["resources", …]` prefix so `all()` reaches it when
+     * the switch "Members are listed here" flips; not `"mine"`, which `byType` would read as a type key.
+     */
+    mine: () => ["resources", "linked-to-me"] as const,
+    /**
      * The active resources of one type a request can pick. A distinct key from the unfiltered
      * list under `byType`, which fetches inactive resources too; keeps the `byType` prefix so
      * per-type invalidations still reach it.

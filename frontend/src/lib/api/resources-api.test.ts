@@ -1,9 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
 import * as apiClient from '../core/api-client';
 import { API_PATHS } from '../core/api-paths';
+import { ApiError } from '../core/api-utils';
 import {
   getResources,
   getResource,
+  getMyResource,
   createResource,
   updateResource,
   deleteResource,
@@ -98,5 +100,21 @@ describe('resources-api', () => {
     vi.mocked(apiClient.apiDelete).mockResolvedValue(undefined);
     await deleteResource('res-1');
     expect(apiClient.apiDelete).toHaveBeenCalledWith(API_PATHS.resource('res-1'));
+  });
+});
+
+describe('getMyResource', () => {
+  it('returns the linked resource', async () => {
+    vi.mocked(apiClient.apiGet).mockResolvedValue(mockResource);
+    await expect(getMyResource()).resolves.toEqual(mockResource);
+    expect(apiClient.apiGet).toHaveBeenCalledWith(API_PATHS.RESOURCES_MINE);
+  });
+
+  it('turns the 404 for "no linked resource" into null and rethrows anything else', async () => {
+    vi.mocked(apiClient.apiGet).mockRejectedValueOnce(new ApiError('Not found', 404));
+    await expect(getMyResource()).resolves.toBeNull();
+
+    vi.mocked(apiClient.apiGet).mockRejectedValueOnce(new ApiError('Boom', 500));
+    await expect(getMyResource()).rejects.toBeInstanceOf(ApiError);
   });
 });

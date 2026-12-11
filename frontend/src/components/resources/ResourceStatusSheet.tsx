@@ -47,7 +47,8 @@ function BookingLine({ booking, empty }: { booking?: ResourceStatusBooking | nul
 /**
  * One resource at a glance (docs/qr-resource-linking-spec.md §7) — what a QR scan opens.
  * Read-only for every role: a scan is usually a lookup. Editors get an Edit button that
- * deep-links to the ordinary edit dialog. Mounted once in AppLayout.
+ * deep-links to the ordinary edit dialog. Mounted in AppLayout and in the account page's
+ * MyResourceCard — never both at once, the two routes are siblings.
  */
 export function ResourceStatusSheet() {
   const resourceId = useUiActionsStore((s) => s.statusResourceId);

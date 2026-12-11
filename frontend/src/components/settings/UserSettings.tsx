@@ -36,6 +36,8 @@ import { OrkyoDataTable, type ColumnDef } from '@foundation/src/components/ui/Or
 import { RowActions } from '@foundation/src/components/ui/RowActions';
 import { useTableUrlState } from '@foundation/src/hooks/useTableUrlState';
 import { LoadingSpinner } from "@foundation/src/components/ui/LoadingSpinner";
+import { useResourceTypes } from "@foundation/src/hooks/useResourceTypes";
+import { useUiActionsStore } from "@foundation/src/store/ui-actions-store";
 
 export function UserSettings() {
   const [inviteDialogOpen, setInviteDialogOpen] = useState(false);
@@ -64,6 +66,9 @@ export function UserSettings() {
   const resendMutation = useResendInvitation();
 
   const deleteMutation = useDeleteUser();
+  // The person a member is linked to: opened in the status sheet AppLayout mounts.
+  const { data: resourceTypes } = useResourceTypes();
+  const openResourceStatus = useUiActionsStore((s) => s.openResourceStatus);
 
   // Handle export/import
   useExportHandler('users', async (format) => {
@@ -264,6 +269,23 @@ export function UserSettings() {
     />
   );
 
+  const renderPerson = (user: UserWithRole) => {
+    if (!user.linkedResourceId) return <span className="text-muted-foreground">—</span>;
+    const resourceId = user.linkedResourceId;
+    const typeName = resourceTypes?.find((t) => t.key === user.linkedResourceTypeKey)?.displayName ?? 'Person';
+    return (
+      <Button
+        variant="link"
+        size="sm"
+        className="h-auto p-0"
+        aria-label={`Open the ${typeName.toLowerCase()} of ${user.displayName}`}
+        onClick={(e) => { e.stopPropagation(); openResourceStatus(resourceId); }}
+      >
+        {typeName}
+      </Button>
+    );
+  };
+
   const renderUserCard = (user: UserWithRole) => (
     <div className="flex items-start justify-between gap-2">
       <div className="min-w-0 space-y-1">
@@ -275,6 +297,7 @@ export function UserSettings() {
         <div className="flex flex-wrap items-center gap-2">
           <Badge variant="outline" className={getRoleBadgeColor(user.role)}>{user.role}</Badge>
           <Badge className={getStatusBadgeColor(user.status)}>{user.status}</Badge>
+          {renderPerson(user)}
         </div>
       </div>
       {renderUserActions(user)}
@@ -319,6 +342,12 @@ export function UserSettings() {
           {row.original.status}
         </Badge>
       ),
+    },
+    {
+      id: 'person',
+      accessorFn: (r) => r.linkedResourceTypeKey ?? '',
+      header: 'Person',
+      cell: ({ row }) => renderPerson(row.original),
     },
     {
       id: 'created',

@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { Activity, Building2, CalendarDays, Pencil, Plus, Sliders, Trash2 } from 'lucide-react';
 import { Button } from '@foundation/src/components/ui/button';
 import { StatusBadge } from '@foundation/src/components/ui/status-badge';
+import { MemberBadge } from './MemberBadge';
 import { OrkyoDataTable, type ColumnDef } from '@foundation/src/components/ui/OrkyoDataTable';
 import { ConfirmDialog } from '@foundation/src/components/ui/ConfirmDialog';
 import { RowActions } from '@foundation/src/components/ui/RowActions';
@@ -163,6 +164,7 @@ export function ResourceList({ resourceType }: ResourceListProps) {
             />
           )}
           <span className="font-medium">{row.original.name}</span>
+          {row.original.linkedUserId && <MemberBadge />}
           {!row.original.isActive && <StatusBadge status="inactive" label="Inactive" />}
         </div>
       ),
@@ -206,6 +208,7 @@ export function ResourceList({ resourceType }: ResourceListProps) {
         <div className="min-w-0 space-y-1">
           <div className="flex items-center gap-2">
             <span className="truncate font-medium">{r.name}</span>
+            {r.linkedUserId && <MemberBadge />}
             {!r.isActive && <StatusBadge status="inactive" label="Inactive" />}
           </div>
           {hasDirectory && (

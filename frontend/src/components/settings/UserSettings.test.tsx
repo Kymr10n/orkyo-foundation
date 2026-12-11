@@ -1,5 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { screen, waitFor } from '@testing-library/react';
+import { useUiActionsStore } from '@foundation/src/store/ui-actions-store';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { toast } from 'sonner';
@@ -9,6 +10,9 @@ import { exportUsers, importUsers } from '@foundation/src/lib/utils/export-handl
 import { renderWithQuery } from '@foundation/src/test-utils';
 
 vi.mock('@foundation/src/lib/api/user-api');
+vi.mock('@foundation/src/lib/api/resource-types-api', () => ({
+  getResourceTypes: vi.fn().mockResolvedValue([{ key: 'person', displayName: 'Person' }]),
+}));
 const ioHandlers = vi.hoisted(() => ({
   exportCb: null as null | ((format: string) => Promise<void>),
   importCb: null as null | ((file: File, format: string) => Promise<number>),
@@ -75,6 +79,8 @@ describe('UserSettings', () => {
       status: 'active',
       createdAt: '2024-01-01T00:00:00Z',
       lastLoginAt: '2024-01-10T00:00:00Z',
+      linkedResourceId: 'res-1',
+      linkedResourceTypeKey: 'person',
     },
     {
       id: '2',
@@ -128,6 +134,20 @@ describe('UserSettings', () => {
       expect(screen.getByText('Viewer User')).toBeInTheDocument();
       expect(screen.getByText('viewer@example.com')).toBeInTheDocument();
     });
+  });
+
+  it('links a member to their person and opens its status', async () => {
+    renderSettings();
+
+    const link = await screen.findByRole('button', { name: 'Open the person of Admin User' });
+    expect(link).toHaveTextContent('Person');
+    await userEvent.click(link);
+    expect(useUiActionsStore.getState().statusResourceId).toBe('res-1');
+
+    // A member without a person has no link in that column (the dash also stands for "never logged in").
+    const viewerRow = screen.getByText('Viewer User').closest('tr')!;
+    expect(within(viewerRow).queryByRole('button', { name: /Open the person/ })).toBeNull();
+    expect(within(viewerRow).getAllByText('—').length).toBeGreaterThanOrEqual(1);
   });
 
   it('displays pending invitations section', async () => {
