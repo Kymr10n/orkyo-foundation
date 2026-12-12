@@ -139,6 +139,31 @@ public sealed class MemberResourceSyncIntegrationTests
         (await ReadMirrorAsync(userId))!.Value.DisplayName.Should().Be("Named Member");
     }
 
+    [Fact]
+    public async Task EnsureMember_ReturnsFalse_WhenTheTenantDatabaseIsUnreachable()
+    {
+        // Best-effort on the request path: a sync that cannot run must not break sign-in, and
+        // must say so, so the pipeline does not cache "done".
+        var service = BuildService();
+        var unreachable = new OrgContext
+        {
+            OrgId = Guid.NewGuid(),
+            OrgSlug = "unreachable",
+            DbConnectionString = "Host=127.0.0.1;Port=1;Database=none;Username=none;Password=none;Timeout=1",
+            Status = "active",
+        };
+
+        (await service.EnsureMemberAsync(unreachable, Guid.NewGuid(), "x@example.com", "X")).Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task FindLinks_WithNoMembers_ReturnsEmptyWithoutAQuery()
+    {
+        var repository = new MemberResourceRepository(_fixture.CreateConnectionFactory());
+
+        (await repository.FindLinksAsync(Org(), [])).Should().BeEmpty();
+    }
+
     // ── composition ──────────────────────────────────────────────────────────
 
     private TenantUserService BuildService() =>

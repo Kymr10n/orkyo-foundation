@@ -165,6 +165,40 @@ public class MemberResourceEndpointTests
     }
 
     [Fact]
+    public async Task CreatingATypeWithTheSwitchOn_BackfillsAtOnce_AndASecondOneIs409()
+    {
+        var response = await _client.PostAsJsonAsync("/api/resource-types", new CreateResourceTypeRequest
+        {
+            Key = TestHelpers.UniqueKey("crew"),
+            DisplayName = "Crew",
+            DisplayNamePlural = "Crews",
+            HasDirectoryProfile = true,
+            MemberResourcesEnabled = true,
+        });
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        var type = (await response.Content.ReadFromJsonAsync<ResourceTypeInfo>(Json))!;
+        try
+        {
+            Assert.True(type.MemberResourcesEnabled);
+            Assert.Single(await ListAsync(type.Key), r => r.LinkedUserId == TestConstants.UserId);
+
+            var second = await _client.PostAsJsonAsync("/api/resource-types", new CreateResourceTypeRequest
+            {
+                Key = TestHelpers.UniqueKey("crew"),
+                DisplayName = "Crew",
+                DisplayNamePlural = "Crews",
+                HasDirectoryProfile = true,
+                MemberResourcesEnabled = true,
+            });
+            Assert.Equal(HttpStatusCode.Conflict, second.StatusCode);
+        }
+        finally
+        {
+            await SwitchAsync(type.Id, false);
+        }
+    }
+
+    [Fact]
     public async Task Mine_Is404WithoutALink_AndTheCallersResourceAfterTheSwitch()
     {
         var type = await CreateDirectoryTypeAsync();
