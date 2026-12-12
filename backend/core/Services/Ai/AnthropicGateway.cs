@@ -111,11 +111,14 @@ public sealed class AnthropicGateway(ILogger<AnthropicGateway> logger) : IAnthro
         }
     }
 
-    private static MessageParam ToMessageParam(AiMessage message) => new()
+    // Anthropic 13: MessageParam is a union of per-role params; the role is the variant.
+    private static MessageParam ToMessageParam(AiMessage message)
     {
-        Role = message.Role == AiMessage.Roles.Assistant ? Role.Assistant : Role.User,
-        Content = message.Blocks.Select(ToContentBlockParam).ToList(),
-    };
+        MessageContentParam content = message.Blocks.Select(ToContentBlockParam).ToList();
+        return message.Role == AiMessage.Roles.Assistant
+            ? new AssistantMessageParam(content)
+            : new UserMessageParam(content);
+    }
 
     private static ContentBlockParam ToContentBlockParam(AiBlock block) => block.Type switch
     {
