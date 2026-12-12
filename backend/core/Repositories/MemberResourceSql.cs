@@ -1,3 +1,4 @@
+using Api.Models;
 using Npgsql;
 using NpgsqlTypes;
 
@@ -115,6 +116,39 @@ public static class MemberResourceSql
         cmd.Parameters.AddWithValue("name", name);
         return await cmd.ExecuteNonQueryAsync(ct);
     }
+
+    /// <summary>
+    /// An erased account: every resource linked to it loses the personal data the sync wrote or
+    /// the member uploaded — name, email, the encrypted notes and the photo — and is deactivated
+    /// and unlinked. Assignments and history stay on the anonymous row, so past schedules keep
+    /// their shape. Not scoped to the flagged type: the link is the evidence the row is this
+    /// person's. Runs in the purge, from the control plane, with no OrgContext; the deleted
+    /// photo's bytes are not taken off the tenant's storage counter (at most one photo per erased
+    /// member, in the tenant's disfavour).
+    /// </summary>
+    public static async Task<int> EraseAsync(
+        NpgsqlConnection conn, NpgsqlTransaction? tx, Guid userId, CancellationToken ct = default)
+    {
+        await using var cmd = new NpgsqlCommand(@"
+            WITH target AS (
+                SELECT id FROM resources WHERE linked_user_id = @userId
+            ), photo AS (
+                DELETE FROM assets a USING target t
+                 WHERE a.owner_type = @ownerType AND a.asset_type = @assetType AND a.owner_id = t.id
+            )
+            UPDATE resources r
+               SET name = @name, email = NULL, notes = NULL, is_active = false, linked_user_id = NULL
+              FROM target t
+             WHERE r.id = t.id", conn, tx);
+        cmd.Parameters.AddWithValue("userId", userId);
+        cmd.Parameters.AddWithValue("ownerType", AssetOwnerTypes.Resource);
+        cmd.Parameters.AddWithValue("assetType", AssetTypes.Photo);
+        cmd.Parameters.AddWithValue("name", ErasedMemberName);
+        return await cmd.ExecuteNonQueryAsync(ct);
+    }
+
+    /// <summary>What an erased member's person is called afterwards.</summary>
+    public const string ErasedMemberName = "Removed member";
 
     /// <summary>
     /// A member who left the workspace: their resource of the flagged type is deactivated and

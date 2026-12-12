@@ -16,7 +16,9 @@ public sealed class UserPurgeRepository
     /// <summary>
     /// Per-user rows in a tenant database without a foreign key to <c>users</c>, then the mirror
     /// row itself, whose cascades remove preferences, request templates and site memberships and
-    /// whose set-nulls detach feedback, people and audit actors.
+    /// whose set-nulls detach feedback and audit actors. The person linked to the account is
+    /// anonymised first (<see cref="MemberResourceSql.EraseAsync"/>): the FK would only null the
+    /// link and leave the name, email, notes and photo behind.
     /// <c>ai_daily_usage.subject</c> holds the user id as text (see <c>AiAccessService.SubjectFor</c>).
     /// </summary>
     internal static readonly string[] TenantPurgeStatements =
@@ -100,8 +102,8 @@ public sealed class UserPurgeRepository
         await tenantDb.OpenAsync(ct);
         await using var tx = await tenantDb.BeginTransactionAsync(ct);
 
-        // Before the mirror row goes: the FK would only null the link and leave the person active.
-        await MemberResourceSql.UnlinkAsync(tenantDb, tx, userId, ct);
+        // Before the mirror row goes: the person keeps its history, not the personal data.
+        await MemberResourceSql.EraseAsync(tenantDb, tx, userId, ct);
 
         foreach (var sql in TenantPurgeStatements)
         {
