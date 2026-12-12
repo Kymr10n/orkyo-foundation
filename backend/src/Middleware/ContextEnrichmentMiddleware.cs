@@ -29,11 +29,9 @@ public sealed class ContextEnrichmentMiddleware
     private readonly ILogger<ContextEnrichmentMiddleware> _logger;
     private readonly SingleFlightCache _cache;
 
-    // Key prefixes on the shared cache. Conventional middleware is constructed once for the
-    // pipeline, so these entries are process-wide, as the three static caches they replace were.
-    // Track which user stubs have already been created (INSERT ON CONFLICT is idempotent, so the
-    // worst case of a stale entry is one redundant no-op INSERT after an eviction).
-    private const string StubKeyPrefix = "identity:stub:";             // "userId:tenantId" → true
+    // The shared cache is process-wide: conventional middleware is constructed once for the
+    // pipeline. The stub mark (IdentityCacheKeys.Stub) records that a user's tenant row and
+    // member resource exist; the writes are idempotent, so a stale entry costs one no-op pass.
 
     private static readonly TimeSpan CacheTtl = TimePolicyConstants.CacheTtl;
 
@@ -76,19 +74,37 @@ public sealed class ContextEnrichmentMiddleware
                         principal.IsSiteAdmin);
                 currentAuthContext.SetContext(authContext);
 
-                // Step 4: Ensure user stub exists in tenant DB for FK references
-                // Tracked in-memory: skip redundant INSERT ON CONFLICT after first success
+                // Step 4: Ensure user stub exists in tenant DB for FK references, and the member's
+                // resource when a type mirrors members. Tracked in-memory: skip the idempotent
+                // writes after the first success.
                 if (authContext.IsMember)
                 {
-                    var stubKey = $"{StubKeyPrefix}{principal.UserId}:{tenantContext.OrgId}";
+                    var stubKey = IdentityCacheKeys.Stub(principal.UserId, tenantContext.OrgId);
                     if (!_cache.TryGet<bool>(stubKey, out _))
                     {
-                        await tenantUserService.CreateUserStubInTenantDatabaseAsync(
-                            tenantContext, principal.UserId, principal.Email);
-                        // Cache only after the INSERT succeeds: a positive entry written
-                        // before a failed insert would suppress retries for the whole TTL,
-                        // turning one transient DB error into 5 minutes of FK failures.
-                        _cache.Set(stubKey, true, CacheTtl);
+                        // IsMember is also true for an API token and for a site admin inside a
+                        // break-glass session. Neither is a person who works here: they get the
+                        // FK stub only, never a member resource.
+                        var actsForMember = principal.AuthProvider != AuthProvider.ApiToken
+                            && !(principal.IsSiteAdmin
+                                 && breakGlassSessionService.HasActiveSession(principal.UserId, tenantContext.OrgSlug));
+                        bool done;
+                        if (actsForMember)
+                        {
+                            done = await tenantUserService.EnsureMemberAsync(
+                                tenantContext, principal.UserId, principal.Email, principal.DisplayName);
+                        }
+                        else
+                        {
+                            await tenantUserService.CreateUserStubInTenantDatabaseAsync(
+                                tenantContext, principal.UserId, principal.Email);
+                            done = true;
+                        }
+                        // Cache only after the write succeeds: a positive entry written before a
+                        // failed write would suppress retries for the whole TTL, turning one
+                        // transient DB error into 5 minutes of FK failures.
+                        if (done)
+                            _cache.Set(stubKey, true, CacheTtl);
                     }
                 }
 

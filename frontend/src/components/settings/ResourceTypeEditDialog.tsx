@@ -36,7 +36,13 @@ interface FormState {
   singleGroupMembership: boolean;
   scanCodesEnabled: boolean;
   photosEnabled: boolean;
+  memberResourcesEnabled: boolean;
   isActive: boolean;
+}
+
+/** The switch below needs directory details on a mobile type; the server and the database refuse the rest. */
+function canListMembers(form: FormState): boolean {
+  return form.hasDirectoryProfile && !form.hasGeometry;
 }
 
 /**
@@ -54,7 +60,7 @@ const BEHAVIOUR_FLAGS = [
   {
     field: 'hasDirectoryProfile',
     label: 'Has directory details',
-    hint: 'Adds an email, job title and department, and can be linked to a user account.',
+    hint: 'Adds an email and notes, and lets the type list the members.',
   },
   {
     field: 'singleGroupMembership',
@@ -70,6 +76,11 @@ const BEHAVIOUR_FLAGS = [
     field: 'photosEnabled',
     label: 'Can have a photo',
     hint: 'Adds a picture to each resource, shown in the list, the search and the edit dialog.',
+  },
+  {
+    field: 'memberResourcesEnabled',
+    label: 'Members are listed here',
+    hint: 'Every member of this workspace gets one of these, linked to their account. Only one type can have this on.',
   },
 ] as const satisfies readonly { field: keyof FormState; label: string; hint: string }[];
 
@@ -104,7 +115,7 @@ export function ResourceTypeEditDialog({
     emptyForm: () => ({
       key: '', displayName: '', displayNamePlural: '', description: '', icon: '',
       hasGeometry: false, hasDirectoryProfile: false, singleGroupMembership: false,
-      scanCodesEnabled: true, photosEnabled: false, isActive: true,
+      scanCodesEnabled: true, photosEnabled: false, memberResourcesEnabled: false, isActive: true,
     }),
     toForm: (rt) => ({
       key: rt.key,
@@ -117,6 +128,7 @@ export function ResourceTypeEditDialog({
       singleGroupMembership: rt.singleGroupMembership,
       scanCodesEnabled: rt.scanCodesEnabled,
       photosEnabled: rt.photosEnabled,
+      memberResourcesEnabled: rt.memberResourcesEnabled,
       isActive: rt.isActive,
     }),
     mutation,
@@ -131,6 +143,7 @@ export function ResourceTypeEditDialog({
         singleGroupMembership: form.singleGroupMembership,
         scanCodesEnabled: form.scanCodesEnabled,
         photosEnabled: form.photosEnabled,
+        memberResourcesEnabled: form.memberResourcesEnabled,
       };
       return rt
         ? { id: rt.id, data: { ...shared, isActive: form.isActive } }
@@ -268,19 +281,29 @@ export function ResourceTypeEditDialog({
 
       <fieldset className="space-y-3">
         <legend className="text-sm font-medium">What these can do</legend>
-        {BEHAVIOUR_FLAGS.map(({ field, label, hint }) => (
-          <div key={field} className="flex items-start gap-2">
-            <Checkbox
-              id={`rt-${field}`}
-              checked={form[field]}
-              onCheckedChange={(checked) => set({ [field]: checked === true })}
-            />
-            <div className="grid gap-1 leading-none">
-              <Label htmlFor={`rt-${field}`} className="font-normal">{label}</Label>
-              <p className="text-sm text-muted-foreground">{hint}</p>
+        {BEHAVIOUR_FLAGS.map(({ field, label, hint }) => {
+          const membersLocked = field === 'memberResourcesEnabled' && !canListMembers(form);
+          return (
+            <div key={field} className="flex items-start gap-2">
+              <Checkbox
+                id={`rt-${field}`}
+                checked={form[field]}
+                disabled={membersLocked}
+                onCheckedChange={(checked) => {
+                  const change = { [field]: checked === true };
+                  // Taking directory details away, or making the type placeable, ends the switch.
+                  set(canListMembers({ ...form, ...change }) ? change : { ...change, memberResourcesEnabled: false });
+                }}
+              />
+              <div className="grid gap-1 leading-none">
+                <Label htmlFor={`rt-${field}`} className="font-normal">{label}</Label>
+                <p className="text-sm text-muted-foreground">
+                  {membersLocked ? 'Needs directory details on a type that cannot be placed on a floorplan.' : hint}
+                </p>
+              </div>
             </div>
-          </div>
-        ))}
+          );
+        })}
       </fieldset>
 
       {/* Edit-only: this is the only way here to reactivate a type the server

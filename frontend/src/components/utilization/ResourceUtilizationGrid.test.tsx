@@ -127,6 +127,7 @@ const PERSON_TYPE = {
   singleGroupMembership: false,
   scanCodesEnabled: false,
   photosEnabled: false,
+  memberResourcesEnabled: false,
   isSystem: true,
   isActive: true,
   createdAt: '2026-01-01T00:00:00Z',

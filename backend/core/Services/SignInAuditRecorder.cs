@@ -71,7 +71,7 @@ public sealed class SignInAuditRecorder : ISignInAuditRecorder
             Guid? actorUserId = null;
             if (!string.IsNullOrEmpty(email))
             {
-                await _tenantUserService.CreateUserStubInTenantDatabaseAsync(tenant, userId, email, ct);
+                await _tenantUserService.EnsureMemberAsync(tenant, userId, email, bootstrap.User.DisplayName, ct);
                 actorUserId = userId;
             }
 

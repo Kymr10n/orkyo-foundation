@@ -85,6 +85,8 @@ export const API_PATHS = {
 
   // Resources
   RESOURCES: '/api/resources',
+  /** The caller's own resource — the one linked to their account; 404 when there is none. */
+  RESOURCES_MINE: '/api/resources/mine',
   resource: (resourceId: string) => `/api/resources/${resourceId}`,
   resourcePhoto: (resourceId: string) => `/api/resources/${resourceId}/photo`,
   UTILIZATION_BY_RESOURCE: '/api/utilization/by-resource',

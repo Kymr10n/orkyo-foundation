@@ -42,6 +42,10 @@ public class AuthorizationMatrixTests
     public async Task GeneralRead_AsViewer_IsAllowed() =>
         AssertNotForbidden(await _viewer.GetAsync("/api/resources"));
 
+    [Fact]
+    public async Task OwnResourceRead_AsViewer_IsAllowed() =>
+        AssertNotForbidden(await _viewer.GetAsync("/api/resources/mine"));
+
     // DELETE /{guid} binds trivially, so the authorization filter always runs (a body POST can 400
     // on binding before the gate). Editor "allowed" surfaces as 404 (no such resource) — not 403.
     [Fact]

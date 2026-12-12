@@ -83,10 +83,17 @@ public static class UserManagementEndpoints
         .Accepts<AcceptInvitationRequest>("application/json");
     }
 
-    private static async Task<IResult> GetAllUsers(HttpContext context, IUserManagementService userManagementService, CancellationToken ct = default)
+    private static async Task<IResult> GetAllUsers(
+        HttpContext context,
+        IUserManagementService userManagementService,
+        IMemberResourceService memberResources,
+        CancellationToken ct = default)
     {
         var org = context.GetOrgContext();
         var users = await userManagementService.GetAllUsersAsync(org, ct);
+        // Members come from the control plane; the person each one is linked to lives in the
+        // tenant database. One batch read, merged here, so the user model stays control-plane only.
+        var links = await memberResources.FindLinksAsync(org, users.Select(u => u.Id).ToList(), ct);
         return Results.Ok(new
         {
             users = users.Select(u => new
@@ -98,7 +105,9 @@ public static class UserManagementEndpoints
                 status = u.Status.ToString().ToLowerInvariant(),
                 isTenantAdmin = u.IsTenantAdmin,
                 createdAt = u.CreatedAt,
-                lastLoginAt = u.LastLoginAt
+                lastLoginAt = u.LastLoginAt,
+                linkedResourceId = links.TryGetValue(u.Id, out var link) ? link.ResourceId : (Guid?)null,
+                linkedResourceTypeKey = links.TryGetValue(u.Id, out link) ? link.ResourceTypeKey : null,
             })
         });
     }

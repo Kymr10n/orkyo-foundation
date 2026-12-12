@@ -16,6 +16,15 @@ public interface ITenantUserService
     Task CreateUserStubInTenantDatabaseAsync(OrgContext org, Guid userId, string email, CancellationToken ct = default);
 
     /// <summary>
+    /// A member of the org: the stub above, the member's display name on it, and — when a
+    /// resource type has <c>member_resources_enabled</c> — their one resource of that type
+    /// (<see cref="Repositories.MemberResourceSql"/>). Not for API tokens or break-glass site
+    /// admins, who get the stub only. Best-effort like the stub; returns false when it could not
+    /// run, so a caller that caches "done" can retry on the next request.
+    /// </summary>
+    Task<bool> EnsureMemberAsync(OrgContext org, Guid userId, string email, string? displayName, CancellationToken ct = default);
+
+    /// <summary>
     /// Records an audit event in the org's audit log.
     /// </summary>
     Task RecordAuditEventAsync(
@@ -46,19 +55,29 @@ public class TenantUserService : ITenantUserService
         {
             await using var conn = _connectionFactory.CreateOrgConnection(org);
             await conn.OpenAsync(ct);
-
-            await using var cmd = new NpgsqlCommand(@"
-                INSERT INTO users (id, email, created_at)
-                VALUES (@id, @email, NOW())
-                ON CONFLICT DO NOTHING", conn);
-            cmd.Parameters.AddWithValue("id", userId);
-            cmd.Parameters.AddWithValue("email", email.ToLowerInvariant());
-
-            await cmd.ExecuteNonQueryAsync(ct);
+            await MemberResourceSql.UpsertMirrorAsync(conn, null, userId, email, displayName: null, ct);
         }
         catch (Exception ex)
         {
             _logger.LogWarning(ex, "Failed to create user stub in tenant database for user {UserId}", userId);
+        }
+    }
+
+    public async Task<bool> EnsureMemberAsync(OrgContext org, Guid userId, string email, string? displayName, CancellationToken ct = default)
+    {
+        try
+        {
+            await using var conn = _connectionFactory.CreateOrgConnection(org);
+            await conn.OpenAsync(ct);
+            await using var tx = await conn.BeginTransactionAsync(ct);
+            await MemberResourceSql.SyncMemberAsync(conn, tx, userId, email, displayName, ct);
+            await tx.CommitAsync(ct);
+            return true;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Failed to sync member {UserId} into tenant database", userId);
+            return false;
         }
     }
 

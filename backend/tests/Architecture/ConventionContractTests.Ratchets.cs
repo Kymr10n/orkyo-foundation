@@ -33,7 +33,6 @@ public partial class ConventionContractTests
         "core:Services/Reporting/ReportingQueryService.cs",
         "core:Services/SessionService.cs",
         "core:Services/StarterTemplateService.cs",
-        "core:Services/TenantUserService.cs",
         // Writes its lifecycle SQL through the fully-qualified Npgsql.NpgsqlCommand form.
         "core:Services/UserLifecycleService.cs",
         "core:Services/UserManagementService.cs",
@@ -190,6 +189,7 @@ public partial class ConventionContractTests
     /// </summary>
     private static readonly HashSet<string> KnownTenantConnectionByIdentifierFiles = new(StringComparer.Ordinal)
     {
+        "core:Repositories/MemberResourceRepository.cs",       // the removed member's tenant row → db_identifier
         "core:Repositories/PersonalDataExportRepository.cs",   // the person's own memberships → db_identifier
         "core:Repositories/UserPurgeRepository.cs",            // the person's own memberships → db_identifier
         "core:Services/InvitationService.cs",                  // the invitation's tenant row → db_identifier
@@ -206,6 +206,9 @@ public partial class ConventionContractTests
     [GeneratedRegex(@"CreateConnectionForDatabase\s*\(")]
     private static partial Regex TenantConnectionByIdentifierRegex();
 
+    [GeneratedRegex(@"linked_user_id|LinkedUserId")]
+    private static partial Regex MemberLinkRegex();
+
     private static IEnumerable<Ratchet> ConventionRatchets() =>
     [
         new("TenantConnectionByIdentifier", TenantConnectionByIdentifierRegex(), ["src", "core"],
@@ -219,6 +222,18 @@ public partial class ConventionContractTests
             ForbidMessage: "a tenant database is opened through the resolved OrgContext, never by an identifier "
                 + "a caller supplied (saas#296). A new caller of CreateConnectionForDatabase must resolve its "
                 + "identifier from the control plane and be listed in KnownTenantConnectionByIdentifierFiles."),
+
+        new("AuthorizationOnMemberLink", MemberLinkRegex(), ["src", "core"],
+            Scope: f => f.Rel.StartsWith("Security/", StringComparison.Ordinal)
+                || f.Rel.StartsWith("Middleware/", StringComparison.Ordinal),
+            Exemplars:
+            [
+                new("if (resource.LinkedUserId == principal.UserId) return true;"),
+                new("var userId = principal.RequireUserId();", false, "the caller's own id is not the link"),
+            ],
+            ForbidMessage: "the link between an account and a resource (resources.linked_user_id) is never an "
+                + "authorization input (docs/authorization.md, rule 6). The member sync sets it and adopts "
+                + "by email, which an editor can steer; a check on it would turn that into privilege."),
 
         new("SqlWritingService", ServiceSqlAccessRegex(), ["core"],
             Scope: f => f.Rel.StartsWith("Services/", StringComparison.Ordinal)

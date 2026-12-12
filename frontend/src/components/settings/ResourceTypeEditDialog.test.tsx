@@ -73,6 +73,42 @@ describe('ResourceTypeEditDialog — QR codes flag', () => {
   });
 });
 
+describe('ResourceTypeEditDialog — members are listed here', () => {
+  it('is locked until the type has directory details on a mobile type, then sends the flag', async () => {
+    const user = userEvent.setup();
+    api.updateResourceType.mockResolvedValue({ ...machineResourceType, memberResourcesEnabled: true });
+    renderDialog(machineResourceType);
+
+    const flag = screen.getByLabelText('Members are listed here');
+    expect(flag).toBeDisabled();
+    expect(screen.getByText(/Needs directory details/)).toBeInTheDocument();
+
+    await user.click(screen.getByLabelText('Has directory details'));
+    expect(flag).toBeEnabled();
+    await user.click(flag);
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+
+    await waitFor(() =>
+      expect(api.updateResourceType).toHaveBeenCalledWith(
+        machineResourceType.id,
+        expect.objectContaining({ hasDirectoryProfile: true, memberResourcesEnabled: true }),
+      ),
+    );
+  });
+
+  it('switches off when directory details go away or the type becomes placeable', async () => {
+    const user = userEvent.setup();
+    renderDialog({ ...machineResourceType, hasDirectoryProfile: true, memberResourcesEnabled: true });
+
+    const flag = screen.getByLabelText('Members are listed here');
+    expect(flag).toBeChecked();
+
+    await user.click(screen.getByLabelText('Can be placed on a floorplan'));
+    expect(flag).not.toBeChecked();
+    expect(flag).toBeDisabled();
+  });
+});
+
 describe('ResourceTypeEditDialog — suggested key', () => {
   it('suggests a valid key for a name that starts with a digit', async () => {
     const user = userEvent.setup();

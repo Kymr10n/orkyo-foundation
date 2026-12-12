@@ -228,6 +228,12 @@ describe('api-paths', () => {
     });
   });
 
+  describe('Resources paths', () => {
+    it("has the caller's own resource path", () => {
+      expect(API_PATHS.RESOURCES_MINE).toBe('/api/resources/mine');
+    });
+  });
+
   describe('Resource absence paths', () => {
     it('generates correct resourceAbsences collection path', () => {
       expect(API_PATHS.resourceAbsences('res-1')).toBe('/api/resources/res-1/absences');

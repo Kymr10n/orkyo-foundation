@@ -12,7 +12,7 @@ public class SeedCliOptions
 {
     /// <summary>Long-option names this base class binds. An edition appends its own.</summary>
     public static readonly string[] SharedOptionNames =
-        ["profile", "scale", "mode", "seed", "random", "force-non-local", "reference-date"];
+        ["profile", "scale", "mode", "seed", "random", "force-non-local", "reference-date", "member-email"];
 
     /// <summary>Required. The only profile is manufacturing.</summary>
     public string Profile { get; set; } = "";
@@ -48,6 +48,9 @@ public class SeedCliOptions
     /// </remarks>
     public string? ReferenceDate { get; set; }
 
+    /// <summary>The email one seeded person carries, so that account is a seeded person. Optional.</summary>
+    public string? MemberEmail { get; set; }
+
     /// <summary>Help for the shared flags. An edition prints this plus its own.</summary>
     public const string SharedHelpText = """
           --profile          Required. The only profile is manufacturing.
@@ -57,6 +60,7 @@ public class SeedCliOptions
           --random           Use a fresh random seed instead of the fixed --seed value.
           --force-non-local  Override the safety guard that refuses non-local connections.
           --reference-date   Date the seeded year is anchored on, yyyy-MM-dd. (Default: today)
+          --member-email     Email one seeded person carries, so that account is a seeded person.
         """;
 
     /// <summary>Bind the shared flags onto an edition's options instance.</summary>
@@ -69,6 +73,7 @@ public class SeedCliOptions
         UseRandom = args.Bool("random", false);
         ForceNonLocal = args.Bool("force-non-local", false);
         ReferenceDate = args.String("reference-date");
+        MemberEmail = args.String("member-email");
     }
 }
 
@@ -131,6 +136,7 @@ public static class SeedCliSupport
         ForceNonLocal = opts.ForceNonLocal,
         ReferenceDate = opts.ReferenceDate is { } rd ? ParseReferenceDate(rd) ?? DateTime.UtcNow : DateTime.UtcNow,
         TenantId = tenantId,
+        MemberEmail = opts.MemberEmail,
     };
 
     /// <summary>Print the full seed report (every counter) — the single source so no edition silently omits rows.</summary>

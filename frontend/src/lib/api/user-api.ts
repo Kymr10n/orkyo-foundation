@@ -9,6 +9,9 @@ export interface UserWithRole {
   status: "pending" | "active" | "suspended";
   createdAt: string;
   lastLoginAt?: string;
+  /** Read-only: the resource of the type that lists the members, when this member has one. */
+  linkedResourceId?: string | null;
+  linkedResourceTypeKey?: string | null;
 }
 
 export interface Invitation {

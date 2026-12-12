@@ -103,13 +103,14 @@ public class ContextEnrichmentMiddlewareTests
         var userId = Guid.NewGuid();
         var tenant = CreateTenantContext();
         _mockIdentityLinkService.Setup(s => s.GetUserTenantRoleAsync(userId, tenant.OrgId)).ReturnsAsync(TenantRole.Admin);
-        _mockTenantUserService.Setup(s => s.CreateUserStubInTenantDatabaseAsync(It.IsAny<OrgContext>(), userId, "test@example.com")).Returns(Task.CompletedTask);
+        _mockTenantUserService.Setup(s => s.EnsureMemberAsync(It.IsAny<OrgContext>(), userId, "test@example.com", "Test User", It.IsAny<CancellationToken>())).ReturnsAsync(true);
 
         await InvokeMiddleware(CreateHttpContext(user: CreateLegacyUser(userId), tenantContext: tenant));
 
         _currentAuthContext.Role.Should().Be(TenantRole.Admin);
         _currentAuthContext.IsMember.Should().BeTrue();
-        _mockTenantUserService.Verify(s => s.CreateUserStubInTenantDatabaseAsync(It.IsAny<OrgContext>(), userId, "test@example.com"), Times.Once);
+        _mockTenantUserService.Verify(s => s.EnsureMemberAsync(It.IsAny<OrgContext>(), userId, "test@example.com", "Test User", It.IsAny<CancellationToken>()), Times.Once);
+        _mockTenantUserService.Verify(s => s.CreateUserStubInTenantDatabaseAsync(It.IsAny<OrgContext>(), It.IsAny<Guid>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [Fact]
@@ -122,7 +123,8 @@ public class ContextEnrichmentMiddlewareTests
         await InvokeMiddleware(CreateHttpContext(user: CreateLegacyUser(userId), tenantContext: tenant));
 
         _currentAuthContext.IsMember.Should().BeFalse();
-        _mockTenantUserService.Verify(s => s.CreateUserStubInTenantDatabaseAsync(It.IsAny<OrgContext>(), It.IsAny<Guid>(), It.IsAny<string>()), Times.Never);
+        _mockTenantUserService.Verify(s => s.EnsureMemberAsync(It.IsAny<OrgContext>(), It.IsAny<Guid>(), It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()), Times.Never);
+        _mockTenantUserService.Verify(s => s.CreateUserStubInTenantDatabaseAsync(It.IsAny<OrgContext>(), It.IsAny<Guid>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [Fact]
@@ -190,6 +192,51 @@ public class ContextEnrichmentMiddlewareTests
         _mockIdentityLinkService.Verify(s => s.GetUserTenantRoleAsync(It.IsAny<Guid>(), It.IsAny<Guid>()), Times.Never);
         // Auditing moved out of the per-request middleware into the break-glass endpoints
         // (break_glass.granted/.revoked) — the middleware no longer writes audit events.
+    }
+
+    [Fact]
+    public async Task SiteAdminWithActiveSession_GetsTheStubOnly_NeverAMemberResource()
+    {
+        // A break-glass admin is not a person who works here: the FK stub, no member sync.
+        var subject = "kc-site-admin-stub";
+        var internalUserId = Guid.NewGuid();
+        var tenant = CreateTenantContext();
+        _mockIdentityLinkService.Setup(s => s.FindByExternalIdentityAsync(AuthProvider.Keycloak, subject)).ReturnsAsync(new PrincipalContext
+        {
+            UserId = internalUserId,
+            Email = "siteadmin@example.com",
+            AuthProvider = AuthProvider.Keycloak,
+            ExternalSubject = subject,
+            IsSiteAdmin = true
+        });
+        _mockBreakGlass.Setup(s => s.HasActiveSession(internalUserId, tenant.OrgSlug)).Returns(true);
+
+        await InvokeMiddleware(CreateHttpContext(user: CreateKeycloakUser(subject, isSiteAdmin: true), tenantContext: tenant));
+
+        _mockTenantUserService.Verify(s => s.CreateUserStubInTenantDatabaseAsync(
+            It.IsAny<OrgContext>(), internalUserId, "siteadmin@example.com", It.IsAny<CancellationToken>()), Times.Once);
+        _mockTenantUserService.Verify(s => s.EnsureMemberAsync(
+            It.IsAny<OrgContext>(), It.IsAny<Guid>(), It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task AFailedMemberSync_IsNotCached_SoTheNextRequestRetries()
+    {
+        var userId = Guid.NewGuid();
+        var tenant = CreateTenantContext();
+        _mockIdentityLinkService.Setup(s => s.GetUserTenantRoleAsync(userId, tenant.OrgId)).ReturnsAsync(TenantRole.Editor);
+        _mockTenantUserService.SetupSequence(s => s.EnsureMemberAsync(It.IsAny<OrgContext>(), userId, It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(false)
+            .ReturnsAsync(true)
+            .ReturnsAsync(true);
+
+        await InvokeMiddleware(CreateHttpContext(user: CreateLegacyUser(userId), tenantContext: tenant));
+        await InvokeMiddleware(CreateHttpContext(user: CreateLegacyUser(userId), tenantContext: tenant));
+        await InvokeMiddleware(CreateHttpContext(user: CreateLegacyUser(userId), tenantContext: tenant));
+
+        // Failure, success, then cached: two calls, not three.
+        _mockTenantUserService.Verify(s => s.EnsureMemberAsync(
+            It.IsAny<OrgContext>(), userId, It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()), Times.Exactly(2));
     }
 
     [Fact]
@@ -288,7 +335,7 @@ public class ContextEnrichmentMiddlewareTests
         _currentPrincipal.UserId.Should().Be(Guid.Empty);
         _currentAuthContext.IsMember.Should().BeFalse();
         _mockTenantUserService.Verify(
-            s => s.CreateUserStubInTenantDatabaseAsync(It.IsAny<OrgContext>(), It.IsAny<Guid>(), It.IsAny<string>()),
+            s => s.EnsureMemberAsync(It.IsAny<OrgContext>(), It.IsAny<Guid>(), It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()),
             Times.Never);
     }
 }

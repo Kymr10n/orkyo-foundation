@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, type Mock } from 'vitest';
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import { useLocation } from 'react-router';
 import userEvent from '@testing-library/user-event';
 import { ResourceList } from './ResourceList';
@@ -81,6 +81,7 @@ const carType: ResourceTypeInfo = {
   singleGroupMembership: false,
   scanCodesEnabled: false,
   photosEnabled: false,
+  memberResourcesEnabled: false,
   isSystem: false,
   isActive: true,
   createdAt: '2026-01-01T00:00:00Z',
@@ -88,7 +89,7 @@ const carType: ResourceTypeInfo = {
 };
 
 const cars = [
-  { id: 'car-1', name: 'Van 1', resourceTypeKey: 'car', isActive: true },
+  { id: 'car-1', name: 'Van 1', resourceTypeKey: 'car', isActive: true, linkedUserId: 'user-1' },
   { id: 'car-2', name: 'Van 2', resourceTypeKey: 'car', isActive: false },
 ];
 
@@ -153,6 +154,14 @@ describe('ResourceList', () => {
     expect(screen.getByText('Van 2')).toBeInTheDocument();
     // Only the deactivated one carries the badge.
     expect(screen.getAllByText('Inactive')).toHaveLength(1);
+  });
+
+  it('marks a resource that is linked to a workspace account', async () => {
+    renderList();
+
+    const linked = (await screen.findByText('Van 1')).closest('tr')!;
+    expect(within(linked).getByText('Member')).toHaveAttribute('title', 'Linked to a workspace account');
+    expect(within(screen.getByText('Van 2').closest('tr')!).queryByText('Member')).toBeNull();
   });
 
   it('lists every resource the API returns', async () => {

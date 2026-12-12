@@ -8,6 +8,36 @@ orkyo-saas). The format follows [Keep a Changelog](https://keepachangelog.com/en
 
 ## [Unreleased]
 
+### Added
+- **Per-type switch "Members are listed here".** `memberResourcesEnabled` on a resource type gives
+  every member of the workspace one resource of that type, linked to their account through
+  `resources.linked_user_id` — the column migration 1700 added and nothing wrote until now.
+  Migration 2060 (expand) adds the column, a CHECK that the type carries directory details and
+  cannot be placed on a floorplan, and a partial unique index so at most one type per tenant has
+  the switch on. Turning it on backfills every active member: a resource of the type with the
+  member's email (case-insensitive) is linked and reactivated, otherwise one is created with the
+  member's name and email. A second flagged type is a 409; a station or a type without directory
+  details is a 400. Turning it off releases the links and leaves the rows as they are.
+- **Members stay in sync.** A member's first request to a workspace, an accepted invitation and a
+  directly added account each run the sync (`ITenantUserService.EnsureMemberAsync`), so a new member
+  appears in the list without an admin's hand. The resource follows the member's display name until
+  an admin renames it. A member removed from the workspace leaves an inactive, unlinked resource
+  with its history; a rejoin adopts it again. API tokens and break-glass site admins are not members
+  and get no resource. The erasure purge deactivates the resource before the user row goes.
+- **Seed:** the demo People type ships with the switch on, and `--member-email` makes one seeded
+  person carry the given address, so the account behind it becomes that person on first sign-in.
+- **Frontend:** the switch sits with the other behaviour flags in the type's edit dialog, locked
+  until the type has directory details and no floorplan placement.
+
+### Fixed
+- **Admin API calls against Keycloak 26.8.2 answered 401.** Keycloak 26.8.2 checks that a token
+  used on the Admin REST API was issued for it (RFC 9700) and requires the realm's built-in
+  `kc-admin-api` scope. The service-account token request now asks for that scope, which the
+  realm assigns to `orkyo-backend` as an optional scope — so a user's BFF token never carries the
+  admin audience. Without it every lookup, session list, invitation account creation and password
+  reset through the Admin API failed with "User not found in Keycloak".
+
+
 ## [2.2.0] — 2026-12-07
 
 ### Added

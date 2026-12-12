@@ -1,3 +1,4 @@
+using System.Net;
 using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
@@ -13,6 +14,9 @@ namespace Api.Integrations.Keycloak;
 
 public class KeycloakAdminService : IKeycloakAdminService
 {
+    /// <summary>The built-in client scope whose audience the Admin REST API requires since Keycloak 26.8.2.</summary>
+    public const string AdminApiScope = "kc-admin-api";
+
     private readonly HttpClient _httpClient;
     private readonly IConfiguration _configuration;
     private readonly ILogger<KeycloakAdminService> _logger;
@@ -616,6 +620,42 @@ public class KeycloakAdminService : IKeycloakAdminService
         }
     }
 
+    /// <summary>
+    /// The client_credentials request, with <paramref name="scope"/> and once more without it
+    /// when the realm answers <c>invalid_scope</c>. Null when neither succeeds; the failure is logged.
+    /// </summary>
+    private async Task<HttpResponseMessage?> RequestClientCredentialsAsync(string tokenUrl, string? scope, CancellationToken ct)
+    {
+        var form = new Dictionary<string, string>
+        {
+            ["grant_type"] = "client_credentials",
+            ["client_id"] = _kc.BackendClientId,
+            ["client_secret"] = _kc.BackendClientSecret,
+        };
+        if (scope is not null) form["scope"] = scope;
+
+        using var request = new HttpRequestMessage(HttpMethod.Post, tokenUrl) { Content = new FormUrlEncodedContent(form) };
+        SetInternalProxyHeaders(request);
+        var response = await _httpClient.SendAsync(request, ct);
+        if (response.IsSuccessStatusCode)
+            return response;
+
+        var body = await response.Content.ReadAsStringAsync(ct);
+        response.Dispose();
+        if (scope is not null && response.StatusCode == HttpStatusCode.BadRequest && body.Contains("invalid_scope", StringComparison.Ordinal))
+        {
+            _logger.LogWarning(
+                "Keycloak realm {Realm} does not grant the {Scope} scope to {ClientId}; on Keycloak 26.8.2 or later every Admin API call will answer 401 until the scope is attached as an optional client scope",
+                _kc.Realm, scope, _kc.BackendClientId);
+            return await RequestClientCredentialsAsync(tokenUrl, null, ct);
+        }
+
+        _logger.LogError(
+            "Failed to get Keycloak admin token: {Status} — {Body} (URL: {Url})",
+            response.StatusCode, body, tokenUrl);
+        return null;
+    }
+
     private async Task<string> GetAdminTokenAsync(CancellationToken ct)
     {
         var cache = _tokenCache;
@@ -638,26 +678,17 @@ public class KeycloakAdminService : IKeycloakAdminService
             // Use client_credentials grant with the orkyo-backend service account.
             // The service account has realm-management roles (view-users, manage-users)
             // scoped to the orkyo realm — no super-admin credentials required.
+            //
+            // Keycloak 26.8.2 checks that a token used on the Admin REST API was issued for
+            // it (RFC 9700): the realm's built-in `kc-admin-api` scope adds that audience.
+            // The scope is optional on orkyo-backend and requested here only, so a user's
+            // BFF token never carries the admin audience. A realm that does not grant the
+            // scope to the client — older than 26.8.2, or not yet converged by the deploy
+            // script — answers invalid_scope; the token is then requested without it, which
+            // is what every call did before, and the warning names what to fix.
             var tokenUrl = $"{_kc.EffectiveInternalBaseUrl}/realms/{_kc.Realm}/protocol/openid-connect/token";
-            var content = new FormUrlEncodedContent(new Dictionary<string, string>
-            {
-                ["grant_type"] = "client_credentials",
-                ["client_id"] = _kc.BackendClientId,
-                ["client_secret"] = _kc.BackendClientSecret
-            });
-
-            using var request = new HttpRequestMessage(HttpMethod.Post, tokenUrl) { Content = content };
-            SetInternalProxyHeaders(request);
-            using var response = await _httpClient.SendAsync(request, ct);
-
-            if (!response.IsSuccessStatusCode)
-            {
-                var body = await response.Content.ReadAsStringAsync(ct);
-                _logger.LogError(
-                    "Failed to get Keycloak admin token: {Status} — {Body} (URL: {Url})",
-                    response.StatusCode, body, tokenUrl);
-                throw new KeycloakAdminException("Failed to authenticate with Keycloak admin");
-            }
+            using var response = await RequestClientCredentialsAsync(tokenUrl, AdminApiScope, ct)
+                ?? throw new KeycloakAdminException("Failed to authenticate with Keycloak admin");
 
             var tokenResponse = await ReadJsonAsync<TokenResponse>(response, ct);
 

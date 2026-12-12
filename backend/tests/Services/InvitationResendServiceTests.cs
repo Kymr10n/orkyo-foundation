@@ -149,8 +149,8 @@ public sealed class InvitationResendServiceTests
         first.Should().Be(new InviteUserResult.AddedDirectly(userId, email, TenantRole.Editor));
         second.Should().BeOfType<InviteUserResult.AlreadyMember>();
         (await ReadMembershipRoleAsync(userId)).Should().Be("editor", "the second invite changes nothing");
-        tenantUsers.Verify(t => t.CreateUserStubInTenantDatabaseAsync(
-            It.IsAny<OrgContext>(), userId, email, It.IsAny<CancellationToken>()), Times.Once);
+        tenantUsers.Verify(t => t.EnsureMemberAsync(
+            It.IsAny<OrgContext>(), userId, email, null, It.IsAny<CancellationToken>()), Times.Once);
         mail.Verify(e => e.SendInvitationEmailAsync(
             It.IsAny<string>(), It.IsAny<string>(), It.IsAny<DateTime>(), It.IsAny<CancellationToken>()), Times.Never);
     }
@@ -204,8 +204,8 @@ public sealed class InvitationResendServiceTests
         results.Count(r => r.error == null).Should().Be(1, "an invitation can be used once");
         results.Single(r => r.error != null).error.Should().Be("Invitation has already been accepted");
         (await CountMembershipsAsync(userId)).Should().Be(1);
-        tenantUsers.Verify(t => t.CreateUserStubInTenantDatabaseAsync(
-            It.IsAny<OrgContext>(), userId, It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Once);
+        tenantUsers.Verify(t => t.EnsureMemberAsync(
+            It.IsAny<OrgContext>(), userId, It.IsAny<string>(), "Invitee", It.IsAny<CancellationToken>()), Times.Once);
     }
 
     [Fact]

@@ -29,6 +29,11 @@ export interface ResourceTypeInfo {
   scanCodesEnabled: boolean;
   /** Its resources carry a photo, shown in the list, the search and the edit dialog. */
   photosEnabled: boolean;
+  /**
+   * Every workspace member gets one resource of this type, linked to their account. Only on a
+   * mobile type with directory details, and on at most one type per workspace.
+   */
+  memberResourcesEnabled: boolean;
   /** Historical flag — no type is system-owned any more; the server always sends false. */
   isSystem: boolean;
   isActive: boolean;
@@ -48,6 +53,7 @@ export interface CreateResourceTypeRequest {
   singleGroupMembership?: boolean;
   scanCodesEnabled?: boolean;
   photosEnabled?: boolean;
+  memberResourcesEnabled?: boolean;
 }
 
 export interface UpdateResourceTypeRequest {
@@ -61,6 +67,7 @@ export interface UpdateResourceTypeRequest {
   singleGroupMembership?: boolean;
   scanCodesEnabled?: boolean;
   photosEnabled?: boolean;
+  memberResourcesEnabled?: boolean;
   isActive?: boolean;
 }
 

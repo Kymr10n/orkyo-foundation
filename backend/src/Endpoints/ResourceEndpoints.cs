@@ -60,6 +60,19 @@ public static class ResourceEndpoints
             .WithName("GetResources")
             .WithSummary("Get all resources");
 
+        // The caller's own resource — the one a type with "Members are listed here" links to
+        // their account. Any member may read it; a viewer's account page needs it.
+        group.MapGet("/mine", async (
+            ICurrentPrincipal principal,
+            IResourceService service,
+            CancellationToken ct) =>
+        {
+            var r = await service.FindByLinkedUserAsync(principal.RequireUserId(), ct);
+            return EndpointHelpers.OkOrNotFound(r, "Resource");
+        })
+            .WithName("GetMyResource")
+            .WithSummary("Get the resource linked to the caller's account, active or not");
+
         group.MapGet("/{id:guid}", async (
             Guid id,
             IResourceService service,

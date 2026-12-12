@@ -72,7 +72,7 @@ public static class SeedRunner
             conn, tx, profile, scale, personTypeId);
         var jobTitles = orgLists.JobTitles;
         var departments = orgLists.Departments;
-        var people = await PeopleFactories.SeedPeopleAsync(conn, scale, faker, personTypeId);
+        var people = await PeopleFactories.SeedPeopleAsync(conn, scale, faker, personTypeId, opts.MemberEmail);
         var personPhotos = await AvatarFactory.SeedPersonPhotosAsync(conn, opts.TenantId, people);
 
         // ── The relatable year: coherent per-facility operations exercising every aspect ──

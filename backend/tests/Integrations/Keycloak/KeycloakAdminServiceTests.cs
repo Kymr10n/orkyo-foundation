@@ -105,6 +105,64 @@ public class KeycloakAdminServiceTests
         await act.Should().ThrowAsync<KeycloakAdminException>();
     }
 
+    [Fact]
+    public async Task GetAdminToken_AsksForTheAdminApiScope()
+    {
+        // Keycloak 26.8.2 requires the kc-admin-api audience on the Admin REST API.
+        var (svc, handler) = BuildCapturing(req => AdminTokenResponder(req, scopeGranted: true));
+
+        await svc.GetUserSessionsAsync("kc-user-id");
+
+        var grants = handler.Bodies.Where(b => b.Contains("grant_type=client_credentials")).ToList();
+        grants.Should().ContainSingle().Which.Should().Contain($"scope={KeycloakAdminService.AdminApiScope}");
+    }
+
+    [Fact]
+    public async Task GetAdminToken_FallsBackWithoutTheScope_WhenTheRealmDoesNotGrantIt()
+    {
+        // A realm older than 26.8.2, or not yet converged by the deploy script, answers
+        // invalid_scope; the request is repeated the way every call made it before.
+        var (svc, handler) = BuildCapturing(req => AdminTokenResponder(req, scopeGranted: false));
+
+        var sessions = await svc.GetUserSessionsAsync("kc-user-id");
+
+        sessions.Should().BeEmpty();
+        var grants = handler.Bodies.Where(b => b.Contains("grant_type=client_credentials")).ToList();
+        grants.Should().HaveCount(2);
+        grants[0].Should().Contain("scope=");
+        grants[1].Should().NotContain("scope=");
+    }
+
+    [Fact]
+    public async Task GetAdminToken_AnotherBadRequest_IsNotRetried()
+    {
+        var (svc, handler) = BuildCapturing(req =>
+            req.RequestUri!.ToString().Contains("openid-connect/token")
+                ? Json(HttpStatusCode.BadRequest, """{"error":"invalid_client"}""")
+                : Json(HttpStatusCode.OK, UserJson()));
+
+        var act = () => svc.GetUserSessionsAsync("kc-user-id");
+
+        await act.Should().ThrowAsync<KeycloakAdminException>();
+        handler.Bodies.Count(b => b.Contains("grant_type=client_credentials")).Should().Be(1);
+    }
+
+    /// <summary>Token endpoint that grants or refuses the admin scope; every other route answers like a realm with one user and no sessions.</summary>
+    private static HttpResponseMessage AdminTokenResponder(HttpRequestMessage req, bool scopeGranted)
+    {
+        var url = req.RequestUri!.ToString();
+        if (url.Contains("openid-connect/token"))
+        {
+            var form = req.Content!.ReadAsStringAsync().Result;
+            if (!scopeGranted && form.Contains("scope="))
+                return Json(HttpStatusCode.BadRequest, """{"error":"invalid_scope","error_description":"Invalid scopes: kc-admin-api"}""");
+            return Json(HttpStatusCode.OK, TokenJson());
+        }
+        if (url.Contains("/sessions"))
+            return Json(HttpStatusCode.OK, EmptyArrayJson());
+        return Json(HttpStatusCode.OK, UserJson());
+    }
+
     // ── GetUserSessionsAsync ───────────────────────────────────────────────
 
     [Fact]

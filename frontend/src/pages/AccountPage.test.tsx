@@ -6,6 +6,7 @@ import { AccountPage } from "@foundation/src/pages/AccountPage";
 import { createTestQueryClient } from "@foundation/src/test-utils";
 import { toast } from "sonner";
 import { mockAuth } from "@foundation/src/test-utils/auth";
+import { useUiActionsStore } from "@foundation/src/store/ui-actions-store";
 import type { TenantMembership } from "@foundation/src/contexts/AuthContext";
 
 const { mockRefresh } = vi.hoisted(() => ({
@@ -42,6 +43,18 @@ vi.mock("@foundation/src/contexts/AuthContext", () => ({
       isSiteAdmin: mockIsSiteAdmin,
       setAppUser: mockSetAppUser,
     }),
+}));
+
+// The "Your person" card: its data and the sheet it mounts (which has its own suite).
+const mockGetMyResource = vi.fn();
+vi.mock("@foundation/src/lib/api/resources-api", () => ({
+  getMyResource: () => mockGetMyResource(),
+}));
+vi.mock("@foundation/src/lib/api/resource-types-api", () => ({
+  getResourceTypes: () => Promise.resolve([{ key: "person", displayName: "Person", photosEnabled: false, icon: "User" }]),
+}));
+vi.mock("@foundation/src/components/resources/ResourceStatusSheet", () => ({
+  ResourceStatusSheet: () => null,
 }));
 
 // Mock tenant navigation
@@ -1009,5 +1022,44 @@ describe("AccountPage", () => {
       // Security tab should be active
       expect(screen.getByRole("tab", { name: /security/i })).toHaveAttribute("data-state", "active");
     });
+  });
+});
+
+describe("AccountPage — Your person", () => {
+  beforeEach(() => {
+    mockMembership = { tenantId: "tenant-1", slug: "acme", displayName: "Acme", role: "viewer", state: "active" };
+    mockGetTenantMemberships.mockResolvedValue([]);
+  });
+
+  it("shows the linked person and opens its status", async () => {
+    mockGetMyResource.mockResolvedValue({
+      id: "res-1", name: "Corene Carroll", resourceTypeKey: "person", isActive: true,
+    });
+    const Wrapper = createWrapper();
+    render(<Wrapper><AccountPage /></Wrapper>);
+
+    expect(await screen.findByText("Corene Carroll")).toBeInTheDocument();
+    expect(await screen.findByText("Person")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Open" }));
+    expect(useUiActionsStore.getState().statusResourceId).toBe("res-1");
+  });
+
+  it("says so when the account has no person here", async () => {
+    mockGetMyResource.mockResolvedValue(null);
+    const Wrapper = createWrapper();
+    render(<Wrapper><AccountPage /></Wrapper>);
+
+    expect(await screen.findByText("You are not listed as a person in this workspace.")).toBeInTheDocument();
+  });
+
+  it("is absent outside a workspace", async () => {
+    mockMembership = null;
+    mockGetMyResource.mockResolvedValue(null);
+    const Wrapper = createWrapper();
+    render(<Wrapper><AccountPage /></Wrapper>);
+
+    await waitFor(() => expect(document.querySelector(".animate-spin")).toBeNull());
+    expect(screen.queryByText("Your person")).toBeNull();
+    expect(mockGetMyResource).not.toHaveBeenCalled();
   });
 });

@@ -41,7 +41,9 @@ public static class PeopleFactories
         ResourceTypeSeedHelpers.UpsertResourceTypeAsync(
             conn, tx, "person", "Person", "People",
             "Operators, fitters and everyone else who does the work.",
-            "User", hasDirectoryProfile: true, photosEnabled: true);
+            // People are identified by their account, not by a sticker: no QR codes.
+            "User", hasDirectoryProfile: true, photosEnabled: true, memberResourcesEnabled: true,
+            scanCodesEnabled: false);
 
     /// <summary>
     /// Job titles and departments, seeded as the two organization lists migration 1820 defines.
@@ -225,8 +227,10 @@ public static class PeopleFactories
     /// Job title and department stay empty here: <see cref="PersonaFactory"/> writes both from the
     /// person's role once the cohorts exist, so a QA Tech lands in Quality.
     /// </remarks>
+    /// <param name="memberEmail">When set, the first person carries this address, so the
+    /// account behind it is adopted as that person on its first request.</param>
     public static async Task<IReadOnlyList<SeededPerson>> SeedPeopleAsync(
-        NpgsqlConnection conn, ScaleSpec scale, Faker faker, Guid personResourceTypeId)
+        NpgsqlConnection conn, ScaleSpec scale, Faker faker, Guid personResourceTypeId, string? memberEmail = null)
     {
         var now = DateTime.UtcNow;
         var people = new List<SeededPerson>(scale.People);
@@ -242,7 +246,9 @@ public static class PeopleFactories
                 var id = Guid.NewGuid();
                 var fullName = faker.Name.FullName();
                 // The position keeps two people who share a name apart, and keeps --seed repeatable.
-                var email = $"{Slugify(fullName)}.{i + 1:D5}@orkyo.example";
+                var email = i == 0 && memberEmail is not null
+                    ? memberEmail
+                    : $"{Slugify(fullName)}.{i + 1:D5}@orkyo.example";
 
                 await writer.StartRowAsync();
                 await writer.WriteAsync(id, NpgsqlDbType.Uuid);

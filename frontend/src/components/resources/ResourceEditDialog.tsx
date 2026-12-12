@@ -21,6 +21,7 @@ import type { CustomFieldValue } from '@foundation/src/lib/api/resource-custom-f
 import { useResourceCustomFieldForm } from '@foundation/src/hooks/useResourceCustomFieldForm';
 import { ErrorAlert } from '@foundation/src/components/ui/ErrorAlert';
 import { CustomFieldInput } from './CustomFieldInput';
+import { MemberBadge } from './MemberBadge';
 import { ResourceDirectoryFields, type DirectoryFormValues } from './ResourceDirectoryFields';
 import { ResourceScanCodesSection } from './ResourceScanCodesSection';
 import { ResourcePhotoSection } from './ResourcePhotoSection';
@@ -160,7 +161,12 @@ export function ResourceEditDialog({
       size={customFields.fields.some((f) => f.dataType === 'list' || f.dataType === 'list_lookup')
         ? 'xl'
         : 'md'}
-      title={resource ? `Edit ${resourceType.displayName}` : `New ${resourceType.displayName}`}
+      title={
+        <span className="flex items-center gap-2">
+          {resource ? `Edit ${resourceType.displayName}` : `New ${resourceType.displayName}`}
+          {resource?.linkedUserId && <MemberBadge />}
+        </span>
+      }
       description={resourceType.description || undefined}
       srOnlyDescription={!resourceType.description}
       onSubmit={() => {

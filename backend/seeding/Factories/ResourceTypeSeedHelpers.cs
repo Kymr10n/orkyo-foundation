@@ -25,14 +25,16 @@ public static class ResourceTypeSeedHelpers
         bool hasGeometry = false,
         bool singleGroupMembership = false,
         bool hasDirectoryProfile = false,
-        bool photosEnabled = false)
+        bool photosEnabled = false,
+        bool memberResourcesEnabled = false,
+        bool scanCodesEnabled = true)
     {
         await using var cmd = new NpgsqlCommand(
             "INSERT INTO public.resource_types " +
             "(id, key, display_name, display_name_plural, description, icon, " +
-            " is_system, is_active, has_geometry, single_group_membership, has_directory_profile, photos_enabled, created_at, updated_at) " +
+            " is_system, is_active, has_geometry, single_group_membership, has_directory_profile, photos_enabled, member_resources_enabled, scan_codes_enabled, created_at, updated_at) " +
             "VALUES (@id, @key, @name, @plural, @description, @icon, " +
-            "false, true, @hasGeometry, @singleGroup, @hasDirectory, @photosEnabled, @now, @now) " +
+            "false, true, @hasGeometry, @singleGroup, @hasDirectory, @photosEnabled, @memberResourcesEnabled, @scanCodesEnabled, @now, @now) " +
             "ON CONFLICT (key) DO UPDATE SET is_active = true, updated_at = @now " +
             "RETURNING id", conn, tx);
         cmd.Parameters.AddWithValue("id", Guid.NewGuid());
@@ -45,6 +47,8 @@ public static class ResourceTypeSeedHelpers
         cmd.Parameters.AddWithValue("singleGroup", singleGroupMembership);
         cmd.Parameters.AddWithValue("hasDirectory", hasDirectoryProfile);
         cmd.Parameters.AddWithValue("photosEnabled", photosEnabled);
+        cmd.Parameters.AddWithValue("memberResourcesEnabled", memberResourcesEnabled);
+        cmd.Parameters.AddWithValue("scanCodesEnabled", scanCodesEnabled);
         cmd.Parameters.AddWithValue("now", DateTime.UtcNow);
         return (Guid)(await cmd.ExecuteScalarAsync())!;
     }

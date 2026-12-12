@@ -116,6 +116,8 @@ public class UserManagementEndpointsTests
             Assert.True(user.TryGetProperty("email", out _));
             Assert.True(user.TryGetProperty("role", out _));
             Assert.True(user.TryGetProperty("status", out _));
+            Assert.True(user.TryGetProperty("linkedResourceId", out _));
+            Assert.True(user.TryGetProperty("linkedResourceTypeKey", out _));
         }
     }
 
