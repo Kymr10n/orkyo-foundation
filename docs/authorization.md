@@ -54,6 +54,11 @@ var users = app.MapGroup("/api/users").RequireAuthorization().RequireAdminArea()
 5. Platform/site-admin routes map their group with `MapSiteAdminGroup()`. It applies
    `RequireSiteAdmin()` to every route in the group, reads included, and stamps the governance
    marker. `AuthorizationContractTests` fails when a route under `/api/admin` has no gate.
+6. The link between an account and a resource (`resources.linked_user_id`) is never an
+   authorization input. The member sync sets it, and it adopts a resource by email. An editor can
+   set that email. A check on the link turns that edit into privilege. The ratchet
+   `AuthorizationOnMemberLink` in `ConventionContractTests` fails when the link appears in a
+   `Security/` or `Middleware/` file.
 
 ### The one documented exception: the MCP server
 
