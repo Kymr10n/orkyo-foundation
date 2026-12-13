@@ -6,6 +6,15 @@ behaviour delivered to the consuming editions ([orkyo-community](https://github.
 orkyo-saas). The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+- **"My tasks" on the Calendar.** When a resource type carries the switch "Members are listed here"
+  and the signed-in account has its linked resource, the Calendar tab's filter bar offers a
+  **My tasks** toggle that narrows the view to the requests assigned to that resource. The choice
+  is held in the URL (`?mine=1`), so a bookmark opens the member's own week. Without the switch,
+  or without a linked resource, the toggle is absent.
+
 ## [2.3.0] — 2026-12-13
 
 ### Added

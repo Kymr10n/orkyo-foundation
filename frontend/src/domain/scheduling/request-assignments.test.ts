@@ -3,6 +3,7 @@ import {
   getPlacementResourceId,
   applyPlacementAssignmentOptimistic,
   clearPlacementAssignmentOptimistic,
+  isAssignedTo,
 } from './request-assignments';
 import { makeRequest, makeAssignment } from '@foundation/src/test-utils/request-fixtures';
 
@@ -10,6 +11,24 @@ import { makeRequest, makeAssignment } from '@foundation/src/test-utils/request-
 const PLACEABLE_KEYS: ReadonlySet<string> = new Set(['space']);
 
 describe('request-assignments helpers', () => {
+  describe('isAssignedTo', () => {
+    it('matches a live assignment of any type', () => {
+      const request = makeRequest({
+        assignments: [makeAssignment('space-1', 'space'), makeAssignment('person-1', 'person')],
+      });
+      expect(isAssignedTo(request, 'person-1')).toBe(true);
+      expect(isAssignedTo(request, 'space-1')).toBe(true);
+    });
+
+    it('ignores a cancelled assignment and an unknown resource', () => {
+      const request = makeRequest({
+        assignments: [makeAssignment('person-1', 'person', { assignmentStatus: 'Cancelled' })],
+      });
+      expect(isAssignedTo(request, 'person-1')).toBe(false);
+      expect(isAssignedTo(request, 'person-2')).toBe(false);
+    });
+  });
+
   describe('getPlacementResourceId', () => {
     it('returns the space resource ID when assignment exists', () => {
       const request = makeRequest({
