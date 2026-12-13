@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import FullCalendar from "@fullcalendar/react";
 import dayGridPlugin from "@fullcalendar/daygrid";
 import timeGridPlugin from "@fullcalendar/timegrid";
@@ -62,6 +62,8 @@ interface RequestCalendarProps {
   legend?: readonly LegendItem[];
   /** Hides the query/status/issue bar for hosts whose events carry no request status. */
   showFilterBar?: boolean;
+  /** A control the host adds to the filter bar, such as the Utilization page's "My tasks" toggle. */
+  extraFilters?: ReactNode;
 }
 
 /** Hours shown either side of the working day (see workingWindow below). */
@@ -99,6 +101,7 @@ export function RequestCalendar({
   onDatesSet,
   legend = REQUEST_LEGEND,
   showFilterBar = true,
+  extraFilters,
 }: RequestCalendarProps) {
   const plugins = useMemo(() => [dayGridPlugin, timeGridPlugin, listPlugin, interactionPlugin], []);
 
@@ -285,6 +288,7 @@ export function RequestCalendar({
             onChange={(patch) => setFilter((current) => ({ ...current, ...patch }))}
             matchCount={visibleEvents.length}
             totalCount={events.length}
+            typeFilter={extraFilters}
           />
         )}
       </div>

@@ -1,5 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, fireEvent, waitFor, act } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
@@ -15,7 +15,7 @@ vi.mock("react-router", async (importOriginal) => ({
 import { UtilizationPage } from "@foundation/src/pages/UtilizationPage";
 import { useCanEdit } from "@foundation/src/hooks/usePermissions";
 import { navigateCalendarPeriod } from "@foundation/src/lib/utils/time-navigation";
-import { makeRequest, makeRequestFormData, spaceAssignment } from "@foundation/src/test-utils/request-fixtures";
+import { makeRequest, makeRequestFormData, spaceAssignment, makeAssignment } from "@foundation/src/test-utils/request-fixtures";
 import { renderWithQuery, createTestQueryWrapper } from "@foundation/src/test-utils";
 import { toast } from "sonner";
 import { mockAuth } from "@foundation/src/test-utils/auth";
@@ -33,6 +33,12 @@ let capturedExportHandler: ((format: string) => Promise<void>) | null = null;
 let capturedExportOffer: { label: string; description: string } | null = null;
 const mockUseSchedulingSettings = vi.fn((_?: any): any => ({ data: null }));
 const mockUseAvailabilityEvents = vi.fn((_?: any): any => ({ data: [] }));
+// The caller's own resource — null until a test links one. The page asks only while a type
+// carries "Members are listed here"; the `enabled` argument is asserted, so the fn records it.
+const mockUseMyResource = vi.fn((_enabled?: boolean): any => ({ data: null, isLoading: false }));
+vi.mock("@foundation/src/hooks/useMyResource", () => ({
+  useMyResource: (enabled?: boolean) => mockUseMyResource(enabled),
+}));
 
 // Breakpoint — default desktop; flip per-test to exercise the phone Spaces layout.
 let mockIsPhone = false;
@@ -215,14 +221,15 @@ vi.mock("@foundation/src/components/utilization/AutoScheduleButton", () => ({
 // is not a compile error and silently reads as false.
 const mockResourceType = (
   key: string, displayName: string, plural: string, isSystem = true, hasGeometry = false,
+  memberResourcesEnabled = false,
 ) => ({
   id: `type-${key}`, key, displayName, displayNamePlural: plural, isSystem, isActive: true,
-  hasGeometry,
+  hasGeometry, memberResourcesEnabled,
   createdAt: "2026-01-01T00:00:00Z", updatedAt: "2026-01-01T00:00:00Z",
 });
 // Tabs are derived from the active types: placeable types share the scheduler tab, every other
 // type gets a grid tab. `forklift` stands in for a tenant-defined type.
-const mockResourceTypes = vi.fn(() => ({
+const DEFAULT_RESOURCE_TYPES = (): any => ({
   data: [
     mockResourceType("space", "Space", "Spaces", true, true),
     mockResourceType("person", "Person", "People"),
@@ -230,7 +237,13 @@ const mockResourceTypes = vi.fn(() => ({
     mockResourceType("forklift", "Forklift", "Forklifts", false),
   ],
   isSuccess: true,
-}));
+});
+const mockResourceTypes = vi.fn((): any => DEFAULT_RESOURCE_TYPES());
+/** The default types with "Members are listed here" on People. */
+const MEMBER_RESOURCE_TYPES = (): any => {
+  const types = DEFAULT_RESOURCE_TYPES();
+  return { ...types, data: types.data.map((t: any) => t.key === "person" ? { ...t, memberResourcesEnabled: true } : t) };
+};
 vi.mock("@foundation/src/hooks/useResourceTypes", () => ({
   useResourceTypes: (...args: unknown[]) => mockResourceTypes(...(args as [])),
 }));
@@ -258,13 +271,15 @@ let capturedOnSlotSelect: ((start: Date, end: Date) => void) | null = null;
 let capturedOnEventClick: ((requestId: string) => void) | null = null;
 let capturedOnEventMove: ((requestId: string, start: Date, end: Date) => void) | null = null;
 let capturedOnDatesSet: ((start: Date) => void) | null = null;
+let capturedCalendarEvents: any[] = [];
 vi.mock("@foundation/src/components/utilization/RequestCalendar", () => ({
-  RequestCalendar: ({ onSlotSelect, onEventClick, onEventMove, onDatesSet }: any) => {
+  RequestCalendar: ({ events, onSlotSelect, onEventClick, onEventMove, onDatesSet, extraFilters }: any) => {
+    capturedCalendarEvents = events;
     capturedOnSlotSelect = onSlotSelect;
     capturedOnEventClick = onEventClick;
     capturedOnEventMove = onEventMove;
     capturedOnDatesSet = onDatesSet;
-    return <div data-testid="request-calendar" />;
+    return <div data-testid="request-calendar">{extraFilters}</div>;
   },
 }));
 
@@ -300,10 +315,10 @@ vi.mock("@foundation/src/components/requests/plan/SitePlanCanvas", () => ({
 }));
 
 // The scheduler tab is identified by its surface now, not by the space type key.
-const createWrapper = (initialTab = "stations", types?: string, feedback = false) => {
+const createWrapper = (initialTab = "stations", types?: string, feedback = false, extraQuery = "") => {
   const QueryWrapper = createTestQueryWrapper({ feedback });
   return ({ children }: { children: React.ReactNode }) => (
-    <MemoryRouter initialEntries={[`/?tab=${initialTab}${types ? `&${initialTab === "stations" ? "stationTypes" : "assetTypes"}=${types}` : ""}`]}>
+    <MemoryRouter initialEntries={[`/?tab=${initialTab}${types ? `&${initialTab === "stations" ? "stationTypes" : "assetTypes"}=${types}` : ""}${extraQuery}`]}>
       <QueryWrapper>{children}</QueryWrapper>
     </MemoryRouter>
   );
@@ -327,6 +342,7 @@ describe("UtilizationPage", () => {
     capturedOnEventClick = null;
     capturedOnEventMove = null;
     capturedOnDatesSet = null;
+    capturedCalendarEvents = [];
     capturedOnScheduleExisting = null;
     capturedOnCreateNew = null;
     capturedChooserBacklog = null;
@@ -1213,6 +1229,81 @@ describe("UtilizationPage", () => {
     fireEvent.click(screen.getByTestId("auto-schedule-btn"));
     expect(mockPreviewMutateAsync).not.toHaveBeenCalled();
   });
+
+  describe("My tasks", () => {
+    // These tests override two mocks the rest of the file leaves at their defaults, and the
+    // describes further down have no beforeEach of their own, so the defaults come back here.
+    afterEach(() => {
+      mockResourceTypes.mockReturnValue(DEFAULT_RESOURCE_TYPES());
+      mockUseMyResource.mockReturnValue({ data: null, isLoading: false });
+    });
+
+    const MY_RESOURCE = { id: "person-me", name: "Me", resourceTypeKey: "person" };
+    /** A scheduled request on station s1 with one person assignment. */
+    const withPerson = (id: string, personId: string, status?: "Cancelled") => makeRequest({
+      id, name: id, isScheduled: true,
+      startTs: "2099-01-15T08:00:00Z", endTs: "2099-01-15T10:00:00Z",
+      assignments: [spaceAssignment("s1"), makeAssignment(personId, "person", status ? { assignmentStatus: status } : {})],
+    });
+    const mine = withPerson("r-mine", "person-me");
+    const theirs = withPerson("r-theirs", "person-other");
+    const cancelledMine = withPerson("r-cancelled", "person-me", "Cancelled");
+
+    it("does not look up the caller's resource, and offers no toggle, while no type lists members", () => {
+      mockUseRequests.mockReturnValue({ data: [mine, theirs], isLoading: false });
+      render(<UtilizationPage />, { wrapper: createWrapper("calendar") });
+
+      expect(mockUseMyResource).toHaveBeenCalledWith(false);
+      expect(screen.queryByRole("button", { name: "My tasks" })).not.toBeInTheDocument();
+      expect(capturedCalendarEvents.map((e) => e.id)).toEqual(["r-mine", "r-theirs"]);
+    });
+
+    it("offers no toggle to a member without a linked resource", () => {
+      mockResourceTypes.mockReturnValue(MEMBER_RESOURCE_TYPES());
+      mockUseMyResource.mockReturnValue({ data: null, isLoading: false });
+      render(<UtilizationPage />, { wrapper: createWrapper("calendar") });
+
+      expect(mockUseMyResource).toHaveBeenCalledWith(true);
+      expect(screen.queryByRole("button", { name: "My tasks" })).not.toBeInTheDocument();
+    });
+
+    it("narrows the calendar to the caller's live assignments when pressed, and widens it again", async () => {
+      mockResourceTypes.mockReturnValue(MEMBER_RESOURCE_TYPES());
+      mockUseMyResource.mockReturnValue({ data: MY_RESOURCE, isLoading: false });
+      mockUseRequests.mockReturnValue({ data: [mine, theirs, cancelledMine], isLoading: false });
+      render(<UtilizationPage />, { wrapper: createWrapper("calendar") });
+
+      const toggle = screen.getByRole("button", { name: "My tasks" });
+      expect(toggle).toHaveAttribute("aria-pressed", "false");
+      expect(capturedCalendarEvents).toHaveLength(3);
+
+      await userEvent.click(toggle);
+      expect(screen.getByRole("button", { name: "My tasks" })).toHaveAttribute("aria-pressed", "true");
+      expect(capturedCalendarEvents.map((e) => e.id)).toEqual(["r-mine"]);
+
+      await userEvent.click(screen.getByRole("button", { name: "My tasks" }));
+      expect(screen.getByRole("button", { name: "My tasks" })).toHaveAttribute("aria-pressed", "false");
+      expect(capturedCalendarEvents).toHaveLength(3);
+    });
+
+    it("opens narrowed from a bookmarked ?mine=1", () => {
+      mockResourceTypes.mockReturnValue(MEMBER_RESOURCE_TYPES());
+      mockUseMyResource.mockReturnValue({ data: MY_RESOURCE, isLoading: false });
+      mockUseRequests.mockReturnValue({ data: [mine, theirs], isLoading: false });
+      render(<UtilizationPage />, { wrapper: createWrapper("calendar", undefined, false, "&mine=1") });
+
+      expect(screen.getByRole("button", { name: "My tasks" })).toHaveAttribute("aria-pressed", "true");
+      expect(capturedCalendarEvents.map((e) => e.id)).toEqual(["r-mine"]);
+    });
+
+    it("ignores ?mine=1 when the caller has no resource to filter by", () => {
+      mockResourceTypes.mockReturnValue(MEMBER_RESOURCE_TYPES());
+      mockUseRequests.mockReturnValue({ data: [mine, theirs], isLoading: false });
+      render(<UtilizationPage />, { wrapper: createWrapper("calendar", undefined, false, "&mine=1") });
+
+      expect(capturedCalendarEvents).toHaveLength(2);
+    });
+  });
 });
 
 describe("time navigation", () => {
@@ -1280,6 +1371,7 @@ describe("time navigation", () => {
   });
 
   it("offers auto-schedule on a grid tab filtered to one type, never on Calendar", async () => {
+    mockUseAutoScheduleAvailable.mockReturnValue(true);
     const Wrapper = createWrapper("calendar");
     const { unmount } = render(<Wrapper><UtilizationPage /></Wrapper>);
     expect(screen.queryByTestId("auto-schedule-btn")).not.toBeInTheDocument();
@@ -1290,12 +1382,15 @@ describe("time navigation", () => {
     expect(await screen.findByTestId("auto-schedule-btn")).toBeInTheDocument();
   });
 
-  it("disables auto-schedule while the filter names more than one type", async () => {
-    // One solver run solves one type; solving a guessed pool would be worse than not offering it.
+  it("keeps auto-schedule offered while the filter names several types", async () => {
+    // One run covers every selected type (see "solves for the filtered types"); only a missing
+    // site disables the button. This used to assert `disabled` and passed only because the test
+    // before it had left the site store empty.
+    mockUseAutoScheduleAvailable.mockReturnValue(true);
     const Wrapper = createWrapper("assets", "tool,forklift");
     render(<Wrapper><UtilizationPage /></Wrapper>);
 
-    expect(await screen.findByTestId("auto-schedule-btn")).toBeDisabled();
+    expect(await screen.findByTestId("auto-schedule-btn")).toBeEnabled();
   });
 
   describe("stations grid search and filters", () => {

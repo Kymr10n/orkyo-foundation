@@ -22,8 +22,9 @@ interface ScheduleFilterBarProps {
   matchCount: number;
   totalCount: number;
   /**
-   * The tab's type filter, rendered alongside the rest. Absent on the calendar, which spans every
-   * type and so has nothing to narrow.
+   * The surface's own narrowing control, rendered alongside the rest: the stations grid's type
+   * filter, or the calendar's "My tasks" toggle (which the page applies upstream, since an event
+   * does not carry the request's assignments). The bar only hosts it.
    */
   typeFilter?: ReactNode;
 }

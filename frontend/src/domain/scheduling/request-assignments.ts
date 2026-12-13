@@ -48,6 +48,16 @@ export function getPlacementResourceId(r: Request, placeableKeys: ReadonlySet<st
 }
 
 /**
+ * Whether a request holds a live assignment of one resource, whatever its type. The calendar's
+ * "My tasks" filter asks this of the resource linked to the signed-in account.
+ */
+export function isAssignedTo(r: Request, resourceId: string): boolean {
+  return (r.assignments ?? []).some(
+    a => a.resourceId === resourceId && a.assignmentStatus !== 'Cancelled'
+  );
+}
+
+/**
  * Optimistically replaces the placement assignment on a request (client-side update).
  * Used by the schedule mutation for drag-to-grid; the server response replaces
  * this synthetic assignment when it lands.
