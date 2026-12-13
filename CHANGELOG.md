@@ -6,7 +6,7 @@ behaviour delivered to the consuming editions ([orkyo-community](https://github.
 orkyo-saas). The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [2.3.0] — 2026-12-13
 
 ### Added
 - **Per-type switch "Members are listed here".** `memberResourcesEnabled` on a resource type gives
@@ -440,6 +440,8 @@ orkyo-saas). The format follows [Keep a Changelog](https://keepachangelog.com/en
 
 Older releases are on the [Releases page](https://github.com/Kymr10n/orkyo-foundation/releases).
 
+[2.3.0]: https://github.com/Kymr10n/orkyo-foundation/releases/tag/v2.3.0
+[2.2.0]: https://github.com/Kymr10n/orkyo-foundation/releases/tag/v2.2.0
 [2.1.0]: https://github.com/Kymr10n/orkyo-foundation/releases/tag/v2.1.0
 [2.0.1]: https://github.com/Kymr10n/orkyo-foundation/releases/tag/v2.0.1
 [0.6.14]: https://github.com/Kymr10n/orkyo-foundation/releases/tag/v0.6.14
