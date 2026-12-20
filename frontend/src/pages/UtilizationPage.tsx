@@ -23,7 +23,7 @@ import { RequestFormDialog } from "@foundation/src/components/requests/RequestFo
 import type { DefaultResource } from "@foundation/src/hooks/useRequestForm";
 import { useRequestEditor } from "@foundation/src/hooks/useRequestEditor";
 import { ConflictDetailsPopover } from "@foundation/src/components/utilization/ConflictDetailsPopover";
-import { getPlacementResourceId, getTargetResourceTypeKeys } from "@foundation/src/domain/scheduling/request-assignments";
+import { getPlacementResourceId, getTargetResourceTypeKeys, isAssignedTo } from "@foundation/src/domain/scheduling/request-assignments";
 import { withEffectiveStatus } from "@foundation/src/domain/scheduling/effective-status";
 import { useNow } from "@foundation/src/hooks/useNow";
 import { usePageTitle } from "@foundation/src/hooks/usePageTitle";
@@ -51,6 +51,7 @@ import { logger } from "@foundation/src/lib/core/logger";
 import { saveRequestVariables, useSaveRequest } from "@foundation/src/hooks/useRequests";
 import { RESOURCE_TYPE_KEY } from "@foundation/src/constants/resource-type-key";
 import { useResourceTypes } from "@foundation/src/hooks/useResourceTypes";
+import { useMyResource } from "@foundation/src/hooks/useMyResource";
 import { useSchedulerViewStore } from "@foundation/src/store/scheduler-view-store";
 import { useLayoutStore } from "@foundation/src/store/layout-store";
 import { useSiteStore } from "@foundation/src/store/site-store";
@@ -71,8 +72,8 @@ import {
 } from "@foundation/src/components/utilization/RequestBarVisual";
 import { LoadingSpinner } from "@foundation/src/components/ui/LoadingSpinner";
 import { useEffect, useState, useCallback, useMemo } from "react";
-import { useNavigate } from "react-router";
-import { CalendarOff } from "lucide-react";
+import { useNavigate, useSearchParams } from "react-router";
+import { CalendarOff, User } from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -92,6 +93,8 @@ function joinNames(names: string[]): string {
 const STATIONS_TAB = 'stations';
 const ASSETS_TAB = 'assets';
 const REQUESTS_TAB = 'requests';
+/** `?mine=1` narrows the Calendar to the requests assigned to the caller's own resource. */
+const MINE_PARAM = 'mine';
 
 export function UtilizationPage() {
   usePageTitle("Utilization");
@@ -373,11 +376,34 @@ export function UtilizationPage() {
   // be labelled after one of the types.
   const [assetFilter, setAssetFilter] = useState<ResourceGridFilter>(EMPTY_RESOURCE_GRID_FILTER);
 
+  // "My tasks": the Calendar narrowed to the requests assigned to the resource linked to the
+  // signed-in account. The link exists only while a type carries "Members are listed here", so
+  // the lookup waits for one — and a cached resource is ignored once the switch goes off again.
+  // A member the sync has not reached yet has no resource and sees no toggle. Held in the URL
+  // like the tab: the point of the view is a bookmark to one's own week, and a toggle, unlike
+  // the search box, does not change on every keystroke.
+  const membersListed = resourceTypes.some((t) => t.memberResourcesEnabled);
+  const { data: myResource } = useMyResource(membersListed);
+  const myResourceId = membersListed ? myResource?.id : undefined;
+  const [searchParams, setSearchParams] = useSearchParams();
+  // Defined exactly while the filter applies: the toggle is on and there is a resource to match.
+  const mineId = searchParams.get(MINE_PARAM) === '1' ? myResourceId : undefined;
+  const setMineOnly = useCallback((on: boolean) => {
+    const next = new URLSearchParams(searchParams);
+    if (on) next.set(MINE_PARAM, '1');
+    else next.delete(MINE_PARAM);
+    setSearchParams(next, { replace: true });
+  }, [searchParams, setSearchParams]);
+  const calendarRequests = useMemo(
+    () => (mineId ? scheduled.filter((r) => isAssignedTo(r, mineId)) : scheduled),
+    [mineId, scheduled],
+  );
+
   // Calendar tab: scheduled requests projected to FullCalendar events, coloured by
   // status + conflict severity. Reuses the same scoped `scheduled` set as the grid.
   const calendarEvents = useMemo(
-    () => requestsToCalendarEvents(scheduled, conflicts, canEdit),
-    [scheduled, conflicts, canEdit],
+    () => requestsToCalendarEvents(calendarRequests, conflicts, canEdit),
+    [calendarRequests, conflicts, canEdit],
   );
 
   // Empty-slot scheduling flow (calendar slot select + Spaces-grid cell click).
@@ -743,6 +769,17 @@ export function UtilizationPage() {
               onEventResize={handleCalendarReschedule}
               onSlotSelect={handleSlotSelect}
               onDatesSet={handleCalendarDatesSet}
+              extraFilters={myResourceId && (
+                <Button
+                  variant={mineId ? 'secondary' : 'outline'}
+                  size="sm"
+                  aria-pressed={!!mineId}
+                  onClick={() => setMineOnly(!mineId)}
+                >
+                  <User />
+                  My tasks
+                </Button>
+              )}
             />
           </div>
         </TabsContent>

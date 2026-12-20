@@ -425,4 +425,9 @@ describe("RequestCalendar", () => {
       expect(mountEvent({ start: null }).title).toBe("");
     });
   });
+  it("hosts the page's extra filter control in its filter bar", () => {
+    renderCalendar({ extraFilters: <button type="button">My tasks</button> });
+
+    expect(screen.getByRole("button", { name: "My tasks" })).toBeInTheDocument();
+  });
 });
