@@ -6,7 +6,7 @@ behaviour delivered to the consuming editions ([orkyo-community](https://github.
 orkyo-saas). The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [2.3.0] — 2026-12-13
 
 ### Added
 - **"My tasks" on the Calendar.** When a resource type carries the switch "Members are listed here"
