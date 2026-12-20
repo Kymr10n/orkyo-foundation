@@ -518,6 +518,14 @@ jobs:
           tags: ${{ env.LOCAL_IMAGE }}
           secrets: nuget_token=${{ secrets.GHCR_TOKEN }}
           cache-from: type=gha,scope=${{ inputs.product }}-${{ matrix.service }}
+          # The `runtime` stage installs Alpine packages (`apk add`) and must resolve them
+          # live on every build: served from the GHA cache, that layer keeps the package
+          # versions of the day the cache was written, so a published Alpine fix does not
+          # reach the image until someone deletes the cache entries (community main,
+          # 2026-12-20: Trivy red on krb5-libs CVE-2026-137717 although Alpine already
+          # shipped the fixed 1.22.5-r0). The `build` stage stays cached. A Dockerfile
+          # without a `runtime` stage (community's keycloak) ignores the filter.
+          no-cache-filters: runtime
 
       - name: Build (frontend/keycloak — needs GHCR_TOKEN for @kymr10n/foundation)
         if: matrix.no_secret == true
@@ -531,6 +539,7 @@ jobs:
           build-args: ${{ matrix.build_args || '' }}
           secrets: ghcr_token=${{ secrets.GHCR_TOKEN }}
           cache-from: type=gha,scope=${{ inputs.product }}-${{ matrix.service }}
+          no-cache-filters: runtime
 
       - name: Trivy — image scan
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
@@ -638,6 +647,8 @@ jobs:
           secrets: nuget_token=${{ secrets.GHCR_TOKEN }}
           cache-from: type=gha,scope=${{ inputs.product }}-${{ matrix.service }}
           cache-to: type=gha,mode=max,scope=${{ inputs.product }}-${{ matrix.service }}
+          # Same reason as in pr-image-build: the runtime stage resolves its apk packages live.
+          no-cache-filters: runtime
 
       - name: Build and push (frontend/keycloak — needs GHCR_TOKEN for @kymr10n/foundation)
         if: matrix.no_secret == true
@@ -653,3 +664,4 @@ jobs:
           secrets: ghcr_token=${{ secrets.GHCR_TOKEN }}
           cache-from: type=gha,scope=${{ inputs.product }}-${{ matrix.service }}
           cache-to: type=gha,mode=max,scope=${{ inputs.product }}-${{ matrix.service }}
+          no-cache-filters: runtime
