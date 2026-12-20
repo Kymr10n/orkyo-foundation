@@ -6,7 +6,16 @@ behaviour delivered to the consuming editions ([orkyo-community](https://github.
 orkyo-saas). The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [2.3.0] — 2026-12-13
+## [Unreleased]
+
+### Changed
+- **Demo seed: the member works at the site the app opens on.** The seeded person that carries the
+  demo account's email now joins the "Assembly & Test" cohort — the first site by name, which is the
+  site the app selects when none is stored — instead of Machining. The Calendar's **My tasks**
+  toggle therefore changes the view a demo visitor lands on. Two seeded people swap cohorts; the
+  rest of the roster, and the position-based personas, are unchanged.
+
+## [2.4.0] — 2026-12-20
 
 ### Added
 - **"My tasks" on the Calendar.** When a resource type carries the switch "Members are listed here"
