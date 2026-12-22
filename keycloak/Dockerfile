@@ -1,4 +1,4 @@
-FROM quay.io/keycloak/keycloak:26.8.2-4@sha256:b12c63c23040beff917078db3d32acfefae21383dc96362cd4b47dd7a9e3ec43
+FROM quay.io/keycloak/keycloak:26.8.4-0@sha256:787cf57bff6f1b363a17e15bb87e08b9807159c67c22dc643cf794b740157504
 # The image tag prefix (<major>.<minor>-orkyo-) is derived from this FROM line by
 # scripts/ci/kc-version.sh. A change here starts a new tag line, and the first release
 # on that line must build an image from a commit that touches keycloak/**. The same
