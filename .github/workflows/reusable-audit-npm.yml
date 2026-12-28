@@ -8,9 +8,9 @@ name: reusable / audit-npm
 # Differences parameterized:
 #   - `frontend-dir` — the working-directory for npm; all three currently use
 #     'frontend', kept as an overridable default rather than hardcoded.
-#   - `with-private-registry` + secrets.GHCR_TOKEN — saas/community configure
-#     .npmrc for the private @kymr10n/foundation package; foundation has no
-#     such dependency and omits it.
+#   - `with-private-registry` — saas/community configure .npmrc for the
+#     @kymr10n/foundation package with the job's GITHUB_TOKEN; foundation has
+#     no such dependency and omits it.
 #   - `with-license-scan` — foundation and community run a license-checker
 #     scan (open-source distribution requirement); saas does not.
 #   - `with-npm-audit` — default true; foundation turns it off because
@@ -34,7 +34,7 @@ on:
         type: string
         default: 'frontend'
       with-private-registry:
-        description: 'Configure .npmrc for the private @kymr10n/foundation GitHub Packages registry (requires secrets.GHCR_TOKEN)'
+        description: 'Configure .npmrc for the @kymr10n/foundation GitHub Packages registry with the job GITHUB_TOKEN (the caller grants packages: read)'
         required: false
         type: boolean
         default: false
@@ -48,10 +48,6 @@ on:
         required: false
         type: boolean
         default: true
-    secrets:
-      GHCR_TOKEN:
-        description: 'Required when with-private-registry is true'
-        required: false
 
 jobs:
   audit-npm:
@@ -66,6 +62,7 @@ jobs:
 
     permissions:
       contents: read
+      packages: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -81,7 +78,7 @@ jobs:
         if: inputs.with-private-registry
         run: |
           echo "@kymr10n:registry=https://npm.pkg.github.com" > ${{ inputs.frontend-dir }}/.npmrc
-          echo "//npm.pkg.github.com/:_authToken=${{ secrets.GHCR_TOKEN }}" >> ${{ inputs.frontend-dir }}/.npmrc
+          echo "//npm.pkg.github.com/:_authToken=${{ secrets.GITHUB_TOKEN }}" >> ${{ inputs.frontend-dir }}/.npmrc
 
       - name: Install frontend deps
         run: |

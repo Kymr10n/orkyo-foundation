@@ -5,8 +5,10 @@ name: reusable-product-ci
 # the smoke run (migrator twice + validate, API boots to /health), and the image
 # builds. What differs between saas and community is data, not shape, so it is input.
 #
-# Callers pin this file by commit SHA (never @main) and pass `secrets: inherit`:
-# GHCR_TOKEN (private npm/NuGet feed, image push) and CODECOV_TOKEN.
+# Callers pin this file by commit SHA (never @main) and pass `secrets: inherit`
+# (CODECOV_TOKEN). The private npm/NuGet feeds and the image push use the job's own
+# GITHUB_TOKEN: the caller grants packages: write, and each package lists the caller
+# repository under "Manage Actions access".
 #
 # Not here, by design: the audit jobs (already reusable), container-scan (already
 # reusable), and the product-specific tails (SaaS's deploy/release dispatch,
@@ -106,8 +108,6 @@ on:
         required: false
         default: true
     secrets:
-      GHCR_TOKEN:
-        required: true
       CODECOV_TOKEN:
         required: true
 
@@ -192,7 +192,6 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: Kymr10n/orkyo-foundation
-          token: ${{ secrets.GHCR_TOKEN }}
           path: orkyo-foundation
           sparse-checkout: backend/src/Endpoints
           sparse-checkout-cone-mode: true
@@ -260,6 +259,7 @@ jobs:
 
     permissions:
       contents: read
+      packages: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -274,7 +274,7 @@ jobs:
       - name: Configure npm for GitHub Packages (@kymr10n/foundation)
         run: |
           echo "@kymr10n:registry=https://npm.pkg.github.com" > frontend/.npmrc
-          echo "//npm.pkg.github.com/:_authToken=${{ secrets.GHCR_TOKEN }}" >> frontend/.npmrc
+          echo "//npm.pkg.github.com/:_authToken=${{ secrets.GITHUB_TOKEN }}" >> frontend/.npmrc
 
       - name: Install dependencies
         run: |
@@ -505,7 +505,7 @@ jobs:
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
-          password: ${{ secrets.GHCR_TOKEN }}
+          password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Build (backend with NuGet secret)
         if: matrix.no_secret != true
@@ -516,7 +516,7 @@ jobs:
           push: false
           load: true
           tags: ${{ env.LOCAL_IMAGE }}
-          secrets: nuget_token=${{ secrets.GHCR_TOKEN }}
+          secrets: nuget_token=${{ secrets.GITHUB_TOKEN }}
           cache-from: type=gha,scope=${{ inputs.product }}-${{ matrix.service }}
           # The `runtime` stage installs Alpine packages (`apk add`) and must resolve them
           # live on every build: served from the GHA cache, that layer keeps the package
@@ -527,7 +527,7 @@ jobs:
           # without a `runtime` stage (community's keycloak) ignores the filter.
           no-cache-filters: runtime
 
-      - name: Build (frontend/keycloak — needs GHCR_TOKEN for @kymr10n/foundation)
+      - name: Build (frontend/keycloak — needs a registry token for @kymr10n/foundation)
         if: matrix.no_secret == true
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
@@ -537,7 +537,7 @@ jobs:
           load: true
           tags: ${{ env.LOCAL_IMAGE }}
           build-args: ${{ matrix.build_args || '' }}
-          secrets: ghcr_token=${{ secrets.GHCR_TOKEN }}
+          secrets: ghcr_token=${{ secrets.GITHUB_TOKEN }}
           cache-from: type=gha,scope=${{ inputs.product }}-${{ matrix.service }}
           no-cache-filters: runtime
 
@@ -630,7 +630,7 @@ jobs:
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
-          password: ${{ secrets.GHCR_TOKEN }}
+          password: ${{ secrets.GITHUB_TOKEN }}
 
       # Per-commit `sha-<sha>` tags are the immutable provenance record; the optional
       # extra tag floats (e.g. `release` on a hotfix branch, so operators can deploy it).
@@ -644,13 +644,13 @@ jobs:
           tags: |
             ${{ env.REGISTRY }}/orkyo-${{ inputs.product }}-${{ matrix.service }}:sha-${{ github.sha }}
             ${{ inputs.extra-image-tag != '' && format('{0}/orkyo-{1}-{2}:{3}', env.REGISTRY, inputs.product, matrix.service, inputs.extra-image-tag) || '' }}
-          secrets: nuget_token=${{ secrets.GHCR_TOKEN }}
+          secrets: nuget_token=${{ secrets.GITHUB_TOKEN }}
           cache-from: type=gha,scope=${{ inputs.product }}-${{ matrix.service }}
           cache-to: type=gha,mode=max,scope=${{ inputs.product }}-${{ matrix.service }}
           # Same reason as in pr-image-build: the runtime stage resolves its apk packages live.
           no-cache-filters: runtime
 
-      - name: Build and push (frontend/keycloak — needs GHCR_TOKEN for @kymr10n/foundation)
+      - name: Build and push (frontend/keycloak — needs a registry token for @kymr10n/foundation)
         if: matrix.no_secret == true
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
@@ -661,7 +661,7 @@ jobs:
             ${{ env.REGISTRY }}/orkyo-${{ inputs.product }}-${{ matrix.service }}:sha-${{ github.sha }}
             ${{ inputs.extra-image-tag != '' && format('{0}/orkyo-{1}-{2}:{3}', env.REGISTRY, inputs.product, matrix.service, inputs.extra-image-tag) || '' }}
           build-args: ${{ matrix.build_args || '' }}
-          secrets: ghcr_token=${{ secrets.GHCR_TOKEN }}
+          secrets: ghcr_token=${{ secrets.GITHUB_TOKEN }}
           cache-from: type=gha,scope=${{ inputs.product }}-${{ matrix.service }}
           cache-to: type=gha,mode=max,scope=${{ inputs.product }}-${{ matrix.service }}
           no-cache-filters: runtime

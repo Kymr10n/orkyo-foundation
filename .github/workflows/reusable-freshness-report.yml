@@ -18,8 +18,8 @@ name: reusable / freshness-report
 #
 # COUPLING RULE: this is a `workflow_call` reusable workflow. It must never reference a
 # local `./.github/actions/...` composite action. Consumers pin their `uses:` by commit
-# SHA, never `@main`, and call with `secrets: inherit` (GHCR_TOKEN for the private npm
-# feed in the products; foundation has none).
+# SHA, never `@main`, and call with `secrets: inherit`. The job's GITHUB_TOKEN reads the
+# NuGet and npm feeds (the caller grants packages: read).
 
 on:
   workflow_call:
@@ -43,10 +43,6 @@ on:
         required: false
         type: string
         default: ''
-    secrets:
-      GHCR_TOKEN:
-        description: 'Read access to the private npm feed (products only)'
-        required: false
 
 jobs:
   freshness-report:
@@ -96,7 +92,7 @@ jobs:
         run: |
           if [ "${{ inputs.with-private-registry }}" = "true" ]; then
             echo "@kymr10n:registry=https://npm.pkg.github.com" > .npmrc
-            echo "//npm.pkg.github.com/:_authToken=${{ secrets.GHCR_TOKEN }}" >> .npmrc
+            echo "//npm.pkg.github.com/:_authToken=${{ secrets.GITHUB_TOKEN }}" >> .npmrc
           fi
           npm ci --ignore-scripts --no-audit --no-fund
           rm -f .npmrc
