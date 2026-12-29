@@ -183,6 +183,7 @@ jobs:
     if: "!startsWith(github.ref, 'refs/tags/v')"
     permissions:
       contents: read
+      packages: read # the reusable requests it; a caller below the ceiling fails at startup
     uses: ./.github/workflows/reusable-audit-npm.yml
     with:
       with-private-registry: false

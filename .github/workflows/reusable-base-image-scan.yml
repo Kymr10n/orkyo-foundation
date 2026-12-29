@@ -51,18 +51,6 @@ on:
         required: false
         type: string
         default: 'HIGH,CRITICAL'
-    secrets:
-      GHCR_TOKEN:
-        # Optional on purpose. A pull request opened by Dependabot runs with the
-        # repo's *Dependabot* secrets, not its Actions secrets; declaring this
-        # required rejected the whole workflow call on such PRs ("Secret
-        # GHCR_TOKEN is required, but not provided") before a single step ran —
-        # which, with `Result` a required check, blocked every Dependabot PR.
-        # The login step below only runs for ghcr.io images; public bases need
-        # nothing. A caller that scans a ghcr.io image must also add GHCR_TOKEN
-        # as a Dependabot secret, or its Dependabot PRs cannot pull it.
-        description: 'GHCR login, used only when an image lives under ghcr.io/kymr10n'
-        required: false
 
 env:
   # One title, used to find the issue both when a red run opens it and when a
@@ -166,13 +154,16 @@ jobs:
         with:
           persist-credentials: false
 
+      # The job's own GITHUB_TOKEN. A pull request opened by Dependabot has one too,
+      # where a repository secret is absent (such runs get only Dependabot secrets);
+      # a required GHCR_TOKEN secret once blocked every Dependabot PR here.
       - name: Log in to GHCR
         if: startsWith(matrix.image, 'ghcr.io/')
         uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
-          password: ${{ secrets.GHCR_TOKEN }}
+          password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Trivy — base image scan
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0

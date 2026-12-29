@@ -53,14 +53,10 @@ on:
         type: string
         default: 'frontend/Dockerfile'
       needs-ghcr-secret:
-        description: 'Pass ghcr_token=secrets.GHCR_TOKEN as a build secret (needed when the Dockerfile installs the private @kymr10n/foundation npm package during build)'
+        description: 'Pass ghcr_token=GITHUB_TOKEN as a build secret (needed when the Dockerfile installs the private @kymr10n/foundation npm package during build)'
         required: false
         type: boolean
         default: false
-    secrets:
-      GHCR_TOKEN:
-        description: 'GHCR login, and (when needs-ghcr-secret) the build secret ghcr_token'
-        required: true
 
 jobs:
   refresh-frontend:
@@ -84,7 +80,7 @@ jobs:
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
-          password: ${{ secrets.GHCR_TOKEN }}
+          password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Build refreshed frontend image (no-cache on nginx runtime)
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
@@ -94,7 +90,7 @@ jobs:
           push: true
           tags: ${{ inputs.registry }}/${{ inputs.image-name }}:security-refresh
           no-cache: true
-          secrets: ${{ inputs.needs-ghcr-secret && format('ghcr_token={0}', secrets.GHCR_TOKEN) || '' }}
+          secrets: ${{ inputs.needs-ghcr-secret && format('ghcr_token={0}', secrets.GITHUB_TOKEN) || '' }}
 
       - name: Trivy — scan refreshed image
         id: trivy
