@@ -15,22 +15,23 @@ name: reusable / dependabot-auto-merge
 # actually breaks (peer-dependency conflicts, removed APIs), and a green CI run does not
 # prove a major is behaviourally safe.
 #
-# WHY AN APPROVING REVIEW: every main ruleset requires one approving review from a code
-# owner, and GitHub's deferred auto-merge never re-checks ruleset bypass actors, so a
-# queued merge without a review stays BLOCKED for good (community discussion 162623).
-# The review is the thing the rule asks for. AUTOMERGE_TOKEN belongs to the owner, who is
-# the code owner in every repo, and the pull request author is dependabot[bot], so this is
-# not a self-approval. `dismiss_stale_reviews_on_push` drops the approval when Dependabot
-# rebases; `pull_request` fires again on synchronize and re-approves.
+# WHY THE orkyo-ci APP TOKEN AND NOT GITHUB_TOKEN: the queued merge runs as whoever
+# enabled auto-merge, and GITHUB_TOKEN can never hold the `workflows` permission. GitHub
+# therefore cancelled auto-merge on every bump that touches .github/workflows/ (Actions
+# pins, foundation's reusable workflows) with workflow_policy_update_error. The app token
+# is minted per run from ORKYO_APP_ID (a variable) and ORKYO_APP_PRIVATE_KEY, which is
+# stored as an Actions AND a Dependabot secret; a `pull_request` run that Dependabot
+# triggers reads the Dependabot store. The token is scoped to this repository with
+# Contents, Pull requests and Workflows write, and expires with the job.
 #
-# WHY AUTOMERGE_TOKEN AND NOT GITHUB_TOKEN: the queued merge runs as whoever enabled
-# auto-merge, and GITHUB_TOKEN can never hold the `workflows` permission. GitHub therefore
-# cancelled auto-merge on every bump that touches .github/workflows/ (Actions pins,
-# foundation's reusable workflows) with workflow_policy_update_error. AUTOMERGE_TOKEN is a
-# fine-grained token limited to the four orkyo repositories: Contents, Pull requests and
-# Workflows read/write, nothing else. It is stored as an Actions AND a Dependabot secret;
-# a `pull_request` run that Dependabot triggers reads the Dependabot store.
-# There is no fallback to GITHUB_TOKEN — a missing token fails the job.
+# WHY A SECOND, EXPLICIT MERGE WHERE A REVIEW IS REQUIRED: a main ruleset that asks for one
+# approving review from a code owner is never satisfied by the app (CODEOWNERS cannot name
+# an app), and GitHub's deferred auto-merge never re-checks ruleset bypass actors, so the
+# queued merge would stay BLOCKED for good (community discussion 162623). Where the base
+# branch carries such a rule, the job waits for the required checks and, once they pass,
+# merges as the app, which is a bypass actor of that ruleset. Main still changes only after
+# green required checks. Where no review is required the queued auto-merge lands the PR and
+# the explicit merge only reports that.
 #
 # `gh pr merge --auto` only QUEUES the merge. Branch protection still decides: if a
 # required check fails the pull request stays open, exactly as today.
@@ -41,27 +42,39 @@ name: reusable / dependabot-auto-merge
 # source jobs used. Consumers must pin their `uses:` to this file by commit SHA, never
 # `@main`.
 #
-# The caller owns the `pull_request` trigger and passes AUTOMERGE_TOKEN with
-# `secrets: inherit`.
+# The caller owns the `pull_request` trigger and passes ORKYO_APP_PRIVATE_KEY with
+# `secrets: inherit`; ORKYO_APP_ID is read from the caller's variables.
 
 on:
-  workflow_call:
-    secrets:
-      AUTOMERGE_TOKEN:
-        description: 'Fine-grained token with Contents, Pull requests and Workflows read/write'
-        required: true
+  workflow_call: {}
 
 jobs:
   auto-merge:
     name: auto-merge
-    timeout-minutes: 15
+    # The explicit merge below waits for the required checks (a full CI run).
+    timeout-minutes: 40
     runs-on: ubuntu-latest
     if: github.actor == 'dependabot[bot]'
+    # A Dependabot rebase fires `synchronize` while an earlier run may still be waiting on
+    # the checks of the old head; the newer run supersedes it.
+    concurrency:
+      group: dependabot-auto-merge-${{ github.event.pull_request.number }}
+      cancel-in-progress: true
     permissions:
       contents: read
       pull-requests: read
 
     steps:
+      - name: Mint a GitHub App token
+        id: app-token
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        with:
+          app-id: ${{ vars.ORKYO_APP_ID }}
+          private-key: ${{ secrets.ORKYO_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+          permission-workflows: write
+
       - name: Read Dependabot metadata
         id: metadata
         uses: dependabot/fetch-metadata@25dd0e34f4fe68f24cc83900b1fe3fe149efef98 # v3.1.0
@@ -75,7 +88,7 @@ jobs:
         # usually through by then.
         if: steps.metadata.outputs.update-type != 'version-update:semver-major'
         env:
-          GH_TOKEN: ${{ secrets.AUTOMERGE_TOKEN }}
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
         run: |
           for _ in $(seq 10); do
             open=$(gh pr list --repo "$GITHUB_REPOSITORY" --state open --json headRefName \
@@ -85,7 +98,7 @@ jobs:
           done
           echo "::notice::a foundation bump PR is still open after 10 min; proceeding anyway"
 
-      - name: Approve and enable auto-merge
+      - name: Enable auto-merge
         # The test is "not a major", not "is a minor or a patch". A digest-only
         # bump carries no semver update-type, so update-type is empty for the
         # *-digest groups and an equality test against minor/patch would skip
@@ -95,13 +108,43 @@ jobs:
         # update-type in the group, so a group holding one major is held back
         # whole. dependabot.yml opens majors alone anyway.
         if: steps.metadata.outputs.update-type != 'version-update:semver-major'
-        run: |
-          if [[ -z "${GH_TOKEN}" ]]; then
-            echo "::error::AUTOMERGE_TOKEN secret is not set; GITHUB_TOKEN cannot merge workflow-file changes."
-            exit 1
-          fi
-          gh pr review --approve --body "Non-major Dependabot update: approved for auto-merge once the required checks pass." "$PR_URL"
-          gh pr merge --auto --squash "$PR_URL"
         env:
           PR_URL: ${{ github.event.pull_request.html_url }}
-          GH_TOKEN: ${{ secrets.AUTOMERGE_TOKEN }}
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+        run: |
+          set -euo pipefail
+          if [[ "$(gh pr view "${PR_URL}" --json autoMergeRequest --jq '.autoMergeRequest != null')" == "true" ]]; then
+            echo "Auto-merge already enabled on ${PR_URL}"
+            exit 0
+          fi
+          gh pr merge --auto --squash "${PR_URL}"
+
+      - name: Merge once the required checks pass, where main requires a review
+        if: steps.metadata.outputs.update-type != 'version-update:semver-major'
+        env:
+          PR_URL: ${{ github.event.pull_request.html_url }}
+          BASE: ${{ github.event.pull_request.base.ref }}
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+        run: |
+          set -euo pipefail
+          # Only a base branch with a pull_request rule (approving reviews) needs this path;
+          # elsewhere the queued auto-merge lands the pull request on its own.
+          rules=$(gh api "repos/${GITHUB_REPOSITORY}/rules/branches/${BASE}" --jq '[.[].type] | join(",")')
+          if [[ ",${rules}," != *",pull_request,"* ]]; then
+            echo "No review rule on ${BASE}; the queued auto-merge lands ${PR_URL} once the checks pass"
+            exit 0
+          fi
+          # Checks register a few seconds after the push; wait until they exist.
+          for _ in $(seq 1 30); do
+            out=$(gh pr checks "${PR_URL}" --required 2>&1 || true)
+            [[ -n "${out}" && "${out}" != *"no required checks reported"* && "${out}" != *"no checks reported"* ]] && break
+            sleep 10
+          done
+          # Exits non-zero when a required check fails: the pull request stays open, as today.
+          gh pr checks "${PR_URL}" --required --watch --interval 30
+          if [[ "$(gh pr view "${PR_URL}" --json state --jq .state)" == "MERGED" ]]; then
+            echo "Auto-merge landed ${PR_URL}"
+            exit 0
+          fi
+          gh pr merge --admin --squash --delete-branch "${PR_URL}"
+          echo "Merged ${PR_URL} after its required checks passed (review rule bypassed by the app)"

@@ -3,6 +3,7 @@ name: template-sync-check
 # Cross-repo drift guardrail (G4 + G8). Runs in foundation because foundation is
 # the acknowledged shared-code owner. Read-only, cross-repo checkouts only — there
 # is NO runtime coupling between the repos; this just surfaces drift asynchronously
+# (the orkyo-ci app token reads the sibling repositories; nothing here pushes)
 # so a sync PR gets opened. Scheduled (not per-PR-in-consumers) so it never fails a
 # consumer PR on cross-repo state that PR didn't touch.
 #
@@ -35,6 +36,16 @@ jobs:
     timeout-minutes: 5
     runs-on: ubuntu-latest
     steps:
+      - name: Mint a GitHub App token
+        id: app-token
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        with:
+          app-id: ${{ vars.ORKYO_APP_ID }}
+          private-key: ${{ secrets.ORKYO_APP_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          repositories: orkyo-saas,orkyo-community,orkyo-infra
+          permission-contents: read
+
       - name: Checkout orkyo-foundation
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -45,14 +56,14 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: kymr10n/orkyo-saas
-          token: ${{ secrets.GHCR_TOKEN }}
+          token: ${{ steps.app-token.outputs.token }}
           path: orkyo-saas
 
       - name: Checkout orkyo-community
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: kymr10n/orkyo-community
-          token: ${{ secrets.GHCR_TOKEN }}
+          token: ${{ steps.app-token.outputs.token }}
           path: orkyo-community
 
       # Optional: the realm contract below reads the production realm when infra is present.
@@ -60,7 +71,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: kymr10n/orkyo-infra
-          token: ${{ secrets.GHCR_TOKEN }}
+          token: ${{ steps.app-token.outputs.token }}
           path: orkyo-infra
 
       - name: Check synced files (G4)
@@ -97,6 +108,16 @@ jobs:
     timeout-minutes: 15
     runs-on: ubuntu-latest
     steps:
+      - name: Mint a GitHub App token
+        id: app-token
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        with:
+          app-id: ${{ vars.ORKYO_APP_ID }}
+          private-key: ${{ secrets.ORKYO_APP_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          repositories: orkyo-saas,orkyo-community
+          permission-contents: read
+
       - name: Checkout orkyo-foundation
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -107,14 +128,14 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: kymr10n/orkyo-saas
-          token: ${{ secrets.GHCR_TOKEN }}
+          token: ${{ steps.app-token.outputs.token }}
           path: orkyo-saas
 
       - name: Checkout orkyo-community
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: kymr10n/orkyo-community
-          token: ${{ secrets.GHCR_TOKEN }}
+          token: ${{ steps.app-token.outputs.token }}
           path: orkyo-community
 
       - name: Setup .NET

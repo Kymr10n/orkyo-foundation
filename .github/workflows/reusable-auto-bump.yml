@@ -22,7 +22,12 @@ name: reusable / auto-bump
 # local `./.github/actions/...` composite action — that breaks the CALLER with an
 # undiagnosable startup_failure. Every third-party action below is pinned by SHA.
 # Consumers pin their `uses:` to this file by commit SHA, never `@main`, and call with
-# `secrets: inherit`.
+# `secrets: inherit`. The checkout, the branch push, the pull request and its merge use a
+# token of the orkyo-ci GitHub App, minted per run from ORKYO_APP_ID (a variable of the
+# caller) and ORKYO_APP_PRIVATE_KEY (an inherited secret): a push made with it triggers CI,
+# which a GITHUB_TOKEN push never does, and the app is a bypass actor of the main ruleset.
+# The caller's own GITHUB_TOKEN covers the rest: the public foundation files, the npm
+# feed, the Keycloak package versions and the failure issues.
 
 on:
   workflow_call:
@@ -42,13 +47,6 @@ on:
         required: false
         type: string
         default: 'github-actions[bot]@users.noreply.github.com'
-    secrets:
-      GHCR_TOKEN:
-        description: 'Checkout, branch push, PR and issue creation (a PAT, so the push triggers CI)'
-        required: true
-      AUTOMERGE_TOKEN:
-        description: 'Enables auto-merge on the stable PR; the same fine-grained token dependabot-auto-merge.yml uses'
-        required: true
 
 jobs:
   auto-bump:
@@ -60,6 +58,7 @@ jobs:
     permissions:
       contents: write
       issues: write
+      packages: read # the bump script reads the npm feed and the Keycloak package versions
       pull-requests: write
 
     env:
@@ -67,11 +66,20 @@ jobs:
       CHANNEL: ${{ github.event.client_payload.channel }}
 
     steps:
+      - name: Mint a GitHub App token
+        id: app-token
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        with:
+          app-id: ${{ vars.ORKYO_APP_ID }}
+          private-key: ${{ secrets.ORKYO_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          # GHCR_TOKEN so the resulting push triggers CI (pushes made with
+          # The app token, so the resulting push triggers CI (pushes made with
           # GITHUB_TOKEN do not, by design).
-          token: ${{ secrets.GHCR_TOKEN }}
+          token: ${{ steps.app-token.outputs.token }}
           fetch-depth: 0
 
       - name: Setup Node
@@ -89,7 +97,7 @@ jobs:
       - name: Resolve the target branch
         id: target
         env:
-          GH_TOKEN: ${{ secrets.GHCR_TOKEN }}
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
         run: |
           set -euo pipefail
           case "${CHANNEL}" in
@@ -111,7 +119,9 @@ jobs:
         if: steps.target.outputs.pr == ''
         id: bump
         env:
-          GHCR_TOKEN: ${{ secrets.GHCR_TOKEN }}
+          # The bump script reads GITHUB_TOKEN for the npm feed (and, in community, the
+          # Keycloak package versions); foundation's files below are public.
+          GITHUB_TOKEN: ${{ github.token }}
           BRANCH: ${{ steps.target.outputs.branch }}
         run: |
           set -euo pipefail
@@ -124,7 +134,7 @@ jobs:
           ref=$([[ "${CHANNEL}" == stable ]] && echo "v${FOUNDATION_VERSION}" || echo "${FOUNDATION_VERSION##*.}")
           # The rule lives in foundation's scripts/ci/sync-product-pins.py (also run by `./dev.sh
           # check` in a product); fetched with the props at the same ref.
-          fetch() { GH_TOKEN="${GHCR_TOKEN}" gh api -H "Accept: application/vnd.github.raw" "repos/${GITHUB_REPOSITORY_OWNER}/orkyo-foundation/contents/$1?ref=${ref}"; }
+          fetch() { gh api -H "Accept: application/vnd.github.raw" "repos/${GITHUB_REPOSITORY_OWNER}/orkyo-foundation/contents/$1?ref=${ref}"; }
           fetch Directory.Packages.props > "${RUNNER_TEMP}/foundation.props"
           fetch scripts/ci/sync-product-pins.py > "${RUNNER_TEMP}/sync-product-pins.py"
           raised=$(python3 "${RUNNER_TEMP}/sync-product-pins.py" "${RUNNER_TEMP}/foundation.props" Directory.Packages.props | tee /dev/stderr)
@@ -145,7 +155,7 @@ jobs:
         if: env.CHANNEL == 'stable' && steps.bump.outputs.changed == 'true'
         id: pr
         env:
-          GH_TOKEN: ${{ secrets.GHCR_TOKEN }}
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
           BRANCH: ${{ steps.target.outputs.branch }}
         run: |
           set -euo pipefail
@@ -159,9 +169,9 @@ jobs:
       - name: Enable auto-merge on the stable PR
         if: env.CHANNEL == 'stable' && (steps.pr.outputs.url != '' || steps.target.outputs.pr != '')
         env:
-          # The queued merge runs as whoever enabled it — see dependabot-auto-merge.yml for
-          # why that is this token and not GITHUB_TOKEN.
-          GH_TOKEN: ${{ secrets.AUTOMERGE_TOKEN }}
+          # The queued merge runs as whoever enabled it — see reusable-dependabot-auto-merge.yml
+          # for why that is the app token and not GITHUB_TOKEN.
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
           PR_URL: ${{ steps.pr.outputs.url || steps.target.outputs.pr }}
         run: |
           set -euo pipefail
@@ -172,15 +182,15 @@ jobs:
           gh pr merge --auto --squash "${PR_URL}"
 
       # A consumer whose main requires an approving review (orkyo-community) never merges
-      # through auto-merge: the PR is opened with the owner's token, so its author cannot
-      # approve it. Wait for the required checks and, if the PR is still open once they
-      # pass, merge it with the owner's admin bypass. Main still changes only after green
-      # required checks; where no review is required (orkyo-saas), auto-merge has already
-      # landed it and this step only reports that.
+      # through auto-merge: CODEOWNERS cannot name the app, so nothing it does counts as the
+      # review. Wait for the required checks and, if the PR is still open once they pass,
+      # merge it as the app, a bypass actor of the main ruleset. Main still changes only
+      # after green required checks; where no review is required (orkyo-saas), auto-merge
+      # has already landed it and this step only reports that.
       - name: Merge the stable PR once its required checks pass
         if: env.CHANNEL == 'stable' && (steps.pr.outputs.url != '' || steps.target.outputs.pr != '')
         env:
-          GH_TOKEN: ${{ secrets.AUTOMERGE_TOKEN }}
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
           PR_URL: ${{ steps.pr.outputs.url || steps.target.outputs.pr }}
         run: |
           set -euo pipefail
@@ -198,7 +208,7 @@ jobs:
             exit 0
           fi
           gh pr merge --admin --squash --delete-branch "${PR_URL}"
-          echo "Merged ${PR_URL} after its required checks passed (review requirement bypassed)"
+          echo "Merged ${PR_URL} after its required checks passed (review rule bypassed by the app)"
 
       - name: Close the failure issues this run supersedes
         # Runs only when every step above succeeded. A bump that landed (or a pin
@@ -206,7 +216,7 @@ jobs:
         # this channel obsolete; without this step they outlive the fix (community
         # had six open on 2026-10-27, the oldest from July).
         env:
-          GH_TOKEN: ${{ secrets.GHCR_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           RUN_URL="${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
@@ -221,7 +231,7 @@ jobs:
       - name: Create failure issue if auto-bump fails
         if: failure()
         env:
-          GH_TOKEN: ${{ secrets.GHCR_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           TITLE="Auto-bump failed: foundation ${FOUNDATION_VERSION} (${CHANNEL})"
           BODY="The \`auto-bump\` job failed for foundation version \`${FOUNDATION_VERSION}\` on channel \`${CHANNEL}\`.
