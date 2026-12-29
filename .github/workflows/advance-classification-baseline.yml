@@ -27,7 +27,7 @@ concurrency:
   group: advance-classification-baseline
 
 permissions:
-  contents: read # the push authenticates with GHCR_TOKEN (ruleset bypass), not GITHUB_TOKEN
+  contents: read # the push authenticates with the orkyo-ci app token (a ruleset bypass actor), not GITHUB_TOKEN
 
 jobs:
   advance:
@@ -44,9 +44,16 @@ jobs:
             exit 1
           fi
 
+      - name: Mint a GitHub App token
+        id: app-token
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        with:
+          app-id: ${{ vars.ORKYO_APP_ID }}
+          private-key: ${{ secrets.ORKYO_APP_PRIVATE_KEY }}
+          permission-contents: write
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          token: ${{ secrets.GHCR_TOKEN }}
+          token: ${{ steps.app-token.outputs.token }}
 
       - name: Commit baseline
         env:

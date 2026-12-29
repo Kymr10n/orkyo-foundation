@@ -721,9 +721,19 @@ jobs:
             $(PREV=$(git tag --sort=-version:refname | sed -n '2p'); [ -n "$PREV" ] && echo "--notes-start-tag $PREV")
 
       # ── Cross-repo dispatch (stable) ──────────────────────────────────────
+      - name: Mint a GitHub App token
+        id: app-token
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        with:
+          app-id: ${{ vars.ORKYO_APP_ID }}
+          private-key: ${{ secrets.ORKYO_APP_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          repositories: orkyo-saas,orkyo-community
+          permission-contents: write
+
       - name: Dispatch foundation_updated to SaaS (stable)
         env:
-          GH_TOKEN: ${{ secrets.GHCR_TOKEN }}
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
         run: |
           gh api repos/Kymr10n/orkyo-saas/dispatches \
             --field event_type=foundation_updated \
@@ -732,7 +742,7 @@ jobs:
 
       - name: Dispatch foundation_updated to Community (stable)
         env:
-          GH_TOKEN: ${{ secrets.GHCR_TOKEN }}
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
         run: |
           gh api repos/Kymr10n/orkyo-community/dispatches \
             --field event_type=foundation_updated \
@@ -981,10 +991,21 @@ jobs:
       # is why on-demand publishing was removed in the first place. The publisher
       # bumps the consumer they need, in that consumer's own PR, so the cost is one
       # CI run they were going to spend anyway.
+      - name: Mint a GitHub App token
+        id: app-token
+        if: github.event_name == 'schedule'
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        with:
+          app-id: ${{ vars.ORKYO_APP_ID }}
+          private-key: ${{ secrets.ORKYO_APP_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          repositories: orkyo-saas,orkyo-community
+          permission-contents: write
+
       - name: Dispatch foundation_updated to SaaS (nightly)
         if: github.event_name == 'schedule'
         env:
-          GH_TOKEN: ${{ secrets.GHCR_TOKEN }}
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
         run: |
           gh api repos/Kymr10n/orkyo-saas/dispatches \
             --field event_type=foundation_updated \
@@ -994,7 +1015,7 @@ jobs:
       - name: Dispatch foundation_updated to Community (nightly)
         if: github.event_name == 'schedule'
         env:
-          GH_TOKEN: ${{ secrets.GHCR_TOKEN }}
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
         run: |
           gh api repos/Kymr10n/orkyo-community/dispatches \
             --field event_type=foundation_updated \
