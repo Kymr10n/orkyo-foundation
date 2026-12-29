@@ -23,6 +23,7 @@ on:
 
 permissions:
   contents: read
+  packages: read # the NuGet feed fallback in Setup .NET uses the job's GITHUB_TOKEN
 
 concurrency:
   group: template-sync-check-${{ github.ref }}
@@ -125,7 +126,7 @@ jobs:
           # the source to authenticate if anything falls through to the feed.
           source-url: https://nuget.pkg.github.com/Kymr10n/index.json
         env:
-          NUGET_AUTH_TOKEN: ${{ secrets.GHCR_TOKEN }}
+          NUGET_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Build orkyo-saas backend against local foundation
         run: dotnet build orkyo-saas/backend/tests/Orkyo.Saas.Tests.csproj -v q

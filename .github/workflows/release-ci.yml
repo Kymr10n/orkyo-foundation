@@ -408,7 +408,7 @@ jobs:
         with:
           registry: ${{ env.REGISTRY }}
           username: ${{ github.actor }}
-          password: ${{ secrets.GHCR_TOKEN }}
+          password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Build and push (sha tag)
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
@@ -431,6 +431,7 @@ jobs:
 
     permissions:
       contents: read
+      packages: read # the Keycloak image is a private package; the job's GITHUB_TOKEN pulls it
     env:
       KC_VERSION: ${{ needs.detect-changes.outputs.kc_version }}
     steps:
@@ -443,7 +444,7 @@ jobs:
         with:
           registry: ${{ env.REGISTRY }}
           username: ${{ github.actor }}
-          password: ${{ secrets.GHCR_TOKEN }}
+          password: ${{ secrets.GITHUB_TOKEN }}
 
       # HIGH findings in the upstream, digest-pinned Keycloak image are bundled by
       # Keycloak itself (netty/jackson/jdbc/…) and cannot be fixed independently of an
@@ -498,7 +499,7 @@ jobs:
           format: spdx-json
           output-file: sbom-keycloak.spdx.json
           registry-username: ${{ github.actor }}
-          registry-password: ${{ secrets.GHCR_TOKEN }}
+          registry-password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Upload SBOM artifact
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -574,7 +575,7 @@ jobs:
         with:
           registry: ${{ env.REGISTRY }}
           username: ${{ github.actor }}
-          password: ${{ secrets.GHCR_TOKEN }}
+          password: ${{ secrets.GITHUB_TOKEN }}
 
       # ── Provenance gate ───────────────────────────────────────────────────
       - name: Check KC image exists for this SHA
@@ -704,7 +705,7 @@ jobs:
           format: spdx-json
           output-file: sbom-keycloak.spdx.json
           registry-username: ${{ github.actor }}
-          registry-password: ${{ secrets.GHCR_TOKEN }}
+          registry-password: ${{ secrets.GITHUB_TOKEN }}
 
       # ── GitHub Release ────────────────────────────────────────────────────
       - name: Create GitHub Release
@@ -947,7 +948,7 @@ jobs:
         with:
           registry: ${{ env.REGISTRY }}
           username: ${{ github.actor }}
-          password: ${{ secrets.GHCR_TOKEN }}
+          password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Tag Keycloak image for this nightly
         env:
