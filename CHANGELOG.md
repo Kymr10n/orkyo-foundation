@@ -8,6 +8,13 @@ orkyo-saas). The format follows [Keep a Changelog](https://keepachangelog.com/en
 
 ## [Unreleased]
 
+## [2.4.2] — 2026-12-29
+
+### Security
+- **`es-toolkit` 1.54.0 in the frontend lock file.** Closes CVE-2026-144776.
+
+## [2.4.1] — 2026-12-23
+
 ### Changed
 - **Demo seed: the member works at the site the app opens on.** The seeded person that carries the
   demo account's email now joins the "Assembly & Test" cohort — the first site by name, which is the
