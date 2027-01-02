@@ -123,7 +123,8 @@ Keycloak shows one confirmation page before the test: "Do you want to link your 
 When the test fails, Keycloak shows its own error page and does not return to the tab. Two changes
 help the admin:
 
-- The login theme gets a clear text for a refused address, and a link back to Orkyo on the error page.
+- The login theme gets a clear text for a refused address, and the error page keeps its link back to
+  Orkyo. Keycloak shows that link only when the client has a base URL.
 - The tab lists the usual causes next to **Test sign-in**: a wrong secret, a wrong redirect URI, and a
   missing `email` claim.
 
@@ -185,8 +186,8 @@ Order matters. The realm must be ready before the code that uses it ships.
 | # | Repo | Content |
 |---|---|---|
 | 0 | none | **Done.** Trial on a local Keycloak (section 12). |
-| 1 | orkyo-infra | The service role and its scope mapping, the `manage-account-links` scope mapping, `orkyo-sso-first-login`, and the mapper. The script registers the `idp_link` action, because an imported realm does not have it. ADR 0010. |
-| 2 | orkyo-community | The same realm state in `realm.json` and `keycloak-converge.py`. |
+| 1 | orkyo-infra | **Done.** `configure-keycloak-deploy.sh` sets the service role, both scope mappings, the flow, the claim mapper, and the `idp_link` action. The deploy gate checks them. ADR 0010. |
+| 2 | orkyo-community | **Done.** `keycloak-converge.py` sets the same state. It also attaches the `kc-admin-api` scope, which Keycloak 26.8.2 needs for each Admin API call. |
 | 3 | orkyo-foundation | Migration, service, endpoints, validators, audit actions, and the **Single sign-on** tab. |
 | 4 | orkyo-foundation | The `sso` parameter, membership at sign-in, the `/sso` page, and the login page link. |
 | 5 | orkyo-saas | Pin bump and issuer allow-list. `sso_enabled` in the plan matrix (Free no, Professional and Enterprise yes), with its quota migration. IdP removal in the workspace purge. |
@@ -198,6 +199,10 @@ working sign-in.
 
 The configure script checks the result after it writes, as it does for the token contract. A missing
 scope mapping gives no error at deploy time, only a failed test for the admin.
+
+The two scripts run on each deploy and each start, also for a new realm. The realm JSON files
+therefore do not repeat this state. The local development realms do not run a script. PRs 5 and 6 add
+the state there.
 
 **Tests.** The refusals come first:
 
