@@ -179,7 +179,7 @@ Order matters. The realm must be ready before the code that uses it ships.
 | 2 | orkyo-community | The same realm state in `realm.json` and `keycloak-converge.py`. |
 | 3 | orkyo-foundation | Migration, service, endpoints, validators, audit actions, and the **Single sign-on** tab. |
 | 4 | orkyo-foundation | The `sso` parameter, membership at sign-in, the `/sso` page, and the login page link. |
-| 5 | orkyo-saas | Pin bump and issuer allow-list. `sso_enabled` in the plan matrix, with its quota migration. IdP removal in the workspace purge. |
+| 5 | orkyo-saas | Pin bump and issuer allow-list. `sso_enabled` in the plan matrix (Free no, Professional and Enterprise yes), with its quota migration. IdP removal in the workspace purge. |
 | 6 | orkyo-community | Pin bump and options: no DNS proof and no issuer allow-list, because one organization owns the whole installation. |
 | 7 | orkyo-documentation | An administration page, one setup guide for each provider, and the release note. |
 
@@ -227,10 +227,12 @@ Next steps, in order of value:
 - **Email check in the BFF only.** Keycloak then still creates the false account. Its owner can add a
   password and later sign in without the IdP. Rejected.
 
-## 11. Open decisions
+## 11. Decisions
 
-| Decision | Recommendation |
+Decided on 2027-01-02:
+
+| Decision | Result |
 |---|---|
-| Which plan includes SSO? | Enterprise. The matrix has room there, and a later move to Professional is easy. |
-| Do people without an invitation join automatically? | Yes, as Viewer. The IdP assignment already controls access. |
-| Is Entra ID plus Okta the correct first set? | Yes, until a design partner names a different IdP. |
+| Which plan includes SSO? | Professional and Enterprise. Free does not include it. |
+| Do people without an invitation join automatically? | Yes, as Viewer. The IdP assignment controls access. |
+| Which identity providers come first? | Microsoft Entra ID and Okta. |
