@@ -68,6 +68,8 @@ export const API_PATHS = {
   resourceTypeCatalogDeactivate: (key: string) => `/api/resource-type-catalog/${key}/deactivate`,
   resourceTypeCatalogEntry: (key: string) => `/api/resource-type-catalog/${key}`,
 
+  WORKSPACE_SETUP: '/api/workspace-setup',
+
   LIST_DEFINITIONS: '/api/list-definitions',
   listDefinition: (definitionId: string) => `/api/list-definitions/${definitionId}`,
   listColumns: (definitionId: string) => `/api/list-definitions/${definitionId}/columns`,

@@ -8,6 +8,15 @@ orkyo-saas). The format follows [Keep a Changelog](https://keepachangelog.com/en
 
 ## [Unreleased]
 
+### Added
+- **First-login setup.** The administrator of a workspace that has no resource types sees "Set up
+  your organization" in place of the app. The page lists the type catalog, grouped as on the Type
+  catalog page, with a checkbox per type and **Select all**; **Start empty** activates nothing.
+  Either choice closes the step for good (marker `onboarding.workspace_setup_completed` in
+  `tenant_settings`; no migration). Members without the administrator role and break-glass sessions
+  go straight in, as does everyone in a workspace that already has types. New endpoints
+  `GET` and `POST /api/workspace-setup`, administrators only.
+
 ## [2.4.2] — 2026-12-29
 
 ### Security

@@ -227,6 +227,7 @@ public static class FoundationServiceExtensions
         services.AddScoped<IMemberResourceRepository, MemberResourceRepository>();
         services.AddScoped<IMemberResourceService, MemberResourceService>();
         services.AddScoped<IResourceTypeCatalogService, ResourceTypeCatalogService>();
+        services.AddScoped<IWorkspaceSetupService, WorkspaceSetupService>();
         services.AddScoped<ISchedulingService, SchedulingService>();
         services.AddScoped<ISessionService, SessionService>();
         services.AddScoped<IUserSessionService, UserSessionService>();

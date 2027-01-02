@@ -16,6 +16,7 @@ import { Routes, Route, Navigate, useLocation } from 'react-router';
 import { RequireAuth } from '@foundation/src/components/auth/RequireAuth';
 import { RequireEditor } from '@foundation/src/components/auth/RequireEditor';
 import { RequireTenantAdmin } from '@foundation/src/components/auth/RequireTenantAdmin';
+import { WorkspaceSetupGate } from '@foundation/src/components/onboarding/WorkspaceSetupGate';
 import { AppLayout } from '@foundation/src/components/layout/AppLayout';
 import { LoginPage } from '@foundation/src/pages/LoginPage';
 import { TosPage } from '@foundation/src/pages/TosPage';
@@ -219,7 +220,7 @@ function TenantAppRoutes({
         <Route path={ROUTE_ABOUT} element={<RequireAuth><RouteErrorBoundary label="page"><AboutPage /></RouteErrorBoundary></RequireAuth>} />
         <Route path={ROUTE_ACCOUNT} element={<RequireAuth requireMembership={false}><RouteErrorBoundary label="page"><AccountPage accountTabs={accountTabs} /></RouteErrorBoundary></RequireAuth>} />
         <Route path={ROUTE_MESSAGES} element={<RequireAuth><RouteErrorBoundary label="page"><MessagesPage /></RouteErrorBoundary></RequireAuth>} />
-        <Route path={ROUTE_HOME} element={<RequireAuth><AppLayout /></RequireAuth>}>
+        <Route path={ROUTE_HOME} element={<RequireAuth><WorkspaceSetupGate><AppLayout /></WorkspaceSetupGate></RequireAuth>}>
           <Route index element={<UtilizationPage />} />
           <Route path={ROUTE_REQUESTS} element={<RequestsPage />} />
           {/* The dependency planner for one parent's children. Its own route, not a dialog:

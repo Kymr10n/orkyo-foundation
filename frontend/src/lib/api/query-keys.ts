@@ -143,6 +143,11 @@ export const qk = {
     all: () => ["resource-type-catalog"] as const,
   },
 
+  workspaceSetup: {
+    /** Whether the first-login setup step is still open. */
+    status: () => ["workspace-setup"] as const,
+  },
+
   resourceTypes: {
     /** The tenant's resource types (also its own invalidation prefix). */
     all: () => ["resource-types"] as const,

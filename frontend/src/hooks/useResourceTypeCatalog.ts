@@ -14,7 +14,7 @@ import { RESOURCE_TYPE_INVALIDATES } from "@foundation/src/hooks/useResourceType
  * resource pages — so all three mutations invalidate the type queries alongside the
  * catalog itself.
  */
-const CATALOG_INVALIDATES = [
+export const CATALOG_INVALIDATES = [
   qk.resourceTypeCatalog.all(),
   ...RESOURCE_TYPE_INVALIDATES,
 ] as const;
