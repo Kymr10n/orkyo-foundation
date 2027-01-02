@@ -1,6 +1,7 @@
 # Single sign-on onboarding — specification and implementation plan
 
-Status: **proposed**. Written 2027-01-02. No code exists yet.
+Status: **accepted, trial complete**. Written 2027-01-02. No product code exists yet. Section 12 has
+the trial results.
 
 This document adds single sign-on (SSO) for a workspace. A workspace admin connects the
 identity provider (IdP) of the organization in **Administration → Single sign-on**. The members
@@ -62,7 +63,8 @@ workspace and take over the account. Five controls apply, and all five are neces
 | **No profile review.** A flow `orkyo-sso-first-login` copies the default first-login flow and disables `idp-review-profile`. | The review form lets a user type a different email after the filter. |
 | **Issuer allow-list.** SaaS accepts only `login.microsoftonline.com` and the Okta domains. | Keycloak calls the IdP from our server. A free URL lets an admin reach internal services. |
 
-Keycloak 26.8.2 source confirms the filter, the user info order, and the review form.
+The trial in section 12 proved the filter, the user info setting, and the review form on Keycloak
+26.8.2.
 
 More rules:
 
@@ -116,6 +118,14 @@ The test uses the Keycloak action `idp_link`, through the same route as passkey 
 the real path: issuer, secret, redirect URI, and claim filter. The admin stays signed in, and the
 account of the admin gets its SSO link. Activation asks Keycloak whether the caller has a link to the
 alias. No separate test state is necessary.
+
+Keycloak shows one confirmation page before the test: "Do you want to link your account with …?".
+When the test fails, Keycloak shows its own error page and does not return to the tab. Two changes
+help the admin:
+
+- The login theme gets a clear text for a refused address, and a link back to Orkyo on the error page.
+- The tab lists the usual causes next to **Test sign-in**: a wrong secret, a wrong redirect URI, and a
+  missing `email` claim.
 
 An active connection shows the domain, the provider, and a sign-in link for the company portal. It
 offers **Replace secret** and **Remove**. Entra ID secrets expire, so **Replace secret** does not
@@ -174,8 +184,8 @@ Order matters. The realm must be ready before the code that uses it ships.
 
 | # | Repo | Content |
 |---|---|---|
-| 0 | none | **Spike** on a local Keycloak: `idp_link` with the BFF client, the claim filter, the copied flow, the session-note mapper. |
-| 1 | orkyo-infra | The service role and its scope mapping, `orkyo-sso-first-login`, the mapper, and the `idp_link` action. Script and realm JSON both get them. ADR 0010. |
+| 0 | none | **Done.** Trial on a local Keycloak (section 12). |
+| 1 | orkyo-infra | The service role and its scope mapping, the `manage-account-links` scope mapping, `orkyo-sso-first-login`, and the mapper. The script registers the `idp_link` action, because an imported realm does not have it. ADR 0010. |
 | 2 | orkyo-community | The same realm state in `realm.json` and `keycloak-converge.py`. |
 | 3 | orkyo-foundation | Migration, service, endpoints, validators, audit actions, and the **Single sign-on** tab. |
 | 4 | orkyo-foundation | The `sso` parameter, membership at sign-in, the `/sso` page, and the login page link. |
@@ -186,8 +196,8 @@ Order matters. The realm must be ready before the code that uses it ships.
 Pull requests 3 and 4 ship in one release. An admin never sees an **Activate** button without a
 working sign-in.
 
-The spike has one known risk. `idp_link` needs the account role `manage-account-links` in the scope
-of the BFF client. If Keycloak refuses it, the test uses a normal SSO sign-in in a private window.
+The configure script checks the result after it writes, as it does for the token contract. A missing
+scope mapping gives no error at deploy time, only a failed test for the admin.
 
 **Tests.** The refusals come first:
 
@@ -218,6 +228,10 @@ Next steps, in order of value:
 2. Shorter sessions for SSO members.
 3. More than one domain, then group mapping or SCIM on customer request.
 
+- **Open password session.** When a person already has a Keycloak session, the SSO link reuses it and
+  does not go to the IdP. The token then has no alias, so automatic membership does not run.
+- **Removal of SSO.** Members without a password get one through **Forgot password**.
+
 ## 10. Alternatives
 
 - **Keycloak Organizations.** It gives domains, linked IdPs, and email-first login. It also copies the
@@ -236,3 +250,29 @@ Decided on 2027-01-02:
 | Which plan includes SSO? | Professional and Enterprise. Free does not include it. |
 | Do people without an invitation join automatically? | Yes, as Viewer. The IdP assignment controls access. |
 | Which identity providers come first? | Microsoft Entra ID and Okta. |
+
+## 12. Trial results
+
+The trial ran on 2027-01-02 with Keycloak 26.8.2, the production realm export, and the Orkyo theme. A
+small test IdP sent normal and hostile claims.
+
+| Check | Result |
+|---|---|
+| New person with the correct domain, also in upper case | Signed in. The token has a verified email and `identity_provider`. |
+| Address of a different domain, and five disguised forms | Refused. No account exists afterwards. |
+| No `email` claim, or a wrong signature | Refused. |
+| Known person whose IdP address moves to a different domain | Refused. The filter runs on each sign-in. |
+| No first or last name | Signed in, without the review form. |
+| Existing password account with the same address | Linked only after the click in the email. |
+| `idp_link` test | Status `success`. The session stays, and the link exists. |
+| `idp_link` with a restricted client scope | Status `error` without `manage-account-links`, `success` with it. |
+| IdP access of the service account | 403 without the role or its scope mapping. |
+| Removal of the IdP | The account links are gone. Password recovery by email works. |
+
+Two controls ran without their protection, and both attacks succeeded:
+
+- **User info call on.** The IdP of `evil.com` got a verified account for `victim1@acme.com`.
+- **Default first-login flow.** A person from `evil.com` typed `victim2@acme.com` in the review form.
+  Keycloak created that account, with an unverified email.
+
+Both cases belong in the automated tests.
